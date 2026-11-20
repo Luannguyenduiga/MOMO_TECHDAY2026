@@ -1,0 +1,69 @@
+# ===== Environment / secrets =====
+.env
+.env.*
+!.env.example
+*.pem
+*.key
+
+# ===== Node (client, server) =====
+node_modules/
+.pnpm-store/
+npm-debug.log*
+yarn-debug.log*
+yarn-error.log*
+pnpm-debug.log*
+.npm/
+.eslintcache
+*.tsbuildinfo
+
+# Next.js (client)
+client/.next/
+client/out/
+client/next-env.d.ts
+.vercel/
+
+# PWA generated files (client)
+client/public/sw.js
+client/public/sw.js.map
+client/public/workbox-*.js
+client/public/workbox-*.js.map
+client/public/swe-worker-*.js
+
+# NestJS (server)
+server/dist/
+
+# Build / coverage
+dist/
+build/
+coverage/
+
+# ===== Python (ai-service) =====
+__pycache__/
+*.py[cod]
+.venv/
+venv/
+.pytest_cache/
+.mypy_cache/
+.ruff_cache/
+*.egg-info/
+
+# ===== Docker / local data =====
+pgdata/
+caddy_data/
+caddy_config/
+
+# ===== Logs =====
+logs/
+*.log
+
+# ===== IDE / OS =====
+.vscode/*
+!.vscode/settings.json
+!.vscode/extensions.json
+.idea/
+.DS_Store
+Thumbs.db
+desktop.ini
+
+# Office lock files
+~$*

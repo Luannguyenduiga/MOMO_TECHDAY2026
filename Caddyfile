@@ -1,0 +1,11 @@
+# Caddy tự cấp và gia hạn HTTPS cho tên miền.
+# Trỏ bản ghi A của API_DOMAIN về IP của VPS trước khi chạy.
+
+{$API_DOMAIN} {
+	reverse_proxy backend:3001
+}
+
+# Nếu frontend cũng chạy trên VPS (thay vì Vercel), bỏ comment và thêm service frontend vào docker-compose:
+# {$APP_DOMAIN} {
+# 	reverse_proxy frontend:3000
+# }
