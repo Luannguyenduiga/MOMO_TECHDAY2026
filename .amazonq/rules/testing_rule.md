@@ -217,6 +217,10 @@ Các lệnh backend đã có, chạy từ `server/`:
 
 Lưu ý: `pnpm run lint` hiện có `--fix` và sẽ thay đổi file.
 
+***QUAN TRỌNG**
+
+Chỉ được tạo file spec trong folder test/ và tạo thư mục của từng module trong đó
+
 AI service hiện chưa có mã nguồn hoặc cấu hình test:
 
 - Khi đã bổ sung pytest và dependency, dùng `python -m pytest` từ `ai-service/`.

@@ -6,7 +6,7 @@ import {
   ApiTags,
 } from '@nestjs/swagger';
 import { AuthService } from './auth.service';
-import { CurrentUser, Public, type AuthUser } from './decorators/decorators';
+import { CurrentUser, Public, type AuthUser } from '../common/decorators';
 import { AuthResponseDto, LoginDto, MeDto, RegisterDto } from './dto/dto';
 
 @ApiTags('auth')
