@@ -5,6 +5,7 @@ import { AppController } from './app.controller';
 import { AuthModule } from './auth/auth.module';
 import { PrismaModule } from './prisma/prisma.module';
 import { WalletModule } from './wallet/wallet.module';
+import { TransactionsModule } from './transactions/transactions.module';
 
 @Module({
   imports: [
@@ -13,6 +14,7 @@ import { WalletModule } from './wallet/wallet.module';
     PrismaModule,
     AuthModule,
     WalletModule,
+    TransactionsModule,
   ],
   controllers: [AppController],
 })

@@ -6,6 +6,7 @@ export const ApiBearerAuth = noop;
 export const ApiOkResponse = noop;
 export const ApiCreatedResponse = noop;
 export const ApiProperty = noop;
+export const ApiPropertyOptional = noop;
 export const DocumentBuilder = class {
   setTitle() { return this; }
   setDescription() { return this; }

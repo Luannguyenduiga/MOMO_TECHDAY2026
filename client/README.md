@@ -68,6 +68,7 @@ type Notification = {
 | Method | Endpoint | Body | Trả về |
 |---|---|---|---|
 | POST | `/auth/demo` | — | `{ accessToken, user }` |
+| POST | `/auth/register` | `{ name, email, password }` (mật khẩu ≥ 6 ký tự) | `{ accessToken, user }` |
 | POST | `/auth/login` | `{ email, password }` | `{ accessToken, user }` |
 | GET | `/me` | — | `{ id, name, email, hasPasskey, hasPin }` |
 | POST | `/auth/pin/set` | `{ pin }` (6 số) | `{ ok: true }` |
@@ -85,6 +86,10 @@ type Notification = {
 | PATCH | `/transactions/:id/category` | `{ category }` | `Transaction` |
 
 Người dùng sửa nhóm thì backend ghi nhớ, lần sau giao dịch với cùng người nhận sẽ tự vào nhóm đó.
+
+- Danh sách đã sắp xếp mới nhất trước. `month` tính theo giờ Việt Nam.
+- `month` sai dạng `YYYY-MM` hoặc `category` không thuộc 9 nhóm: `400 VALIDATION_ERROR`.
+- Sửa nhóm cho giao dịch không tồn tại: `404 NOT_FOUND`.
 
 ### 3. Chuyển tiền: luồng quan trọng nhất (F5, F6)
 
@@ -227,6 +232,7 @@ Nút **"Tôi nghĩ mình bị lừa"** luôn có ở trang chủ và trong thôn
 | 404 | `NOT_FOUND` | Thông báo không tìm thấy |
 | 410 | `CHECK_EXPIRED` | Gọi lại `/transfers/check` |
 | 409 | `CHECK_ALREADY_USED` | Quay về màn chuyển tiền |
+| 409 | `EMAIL_TAKEN` | "Email này đã được đăng ký", gợi ý đăng nhập |
 | 423 | `VAULT_LOCKED` | Hiện thời gian còn lại đến `holdUntil` |
 | 413 | `IMAGE_TOO_LARGE` | "Ảnh tối đa 5 MB" |
 
