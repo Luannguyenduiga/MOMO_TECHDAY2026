@@ -14,10 +14,10 @@ Nguyên tắc làm:
 
 ### Sáng: dựng dự án
 
-- [ ] `nest new server`, cài `prisma`, `@prisma/client`, `@nestjs/swagger`, `@nestjs/jwt`, `@nestjs/schedule`, `class-validator`, `bcrypt`.
-- [ ] `main.ts`: prefix `/api`, CORS theo `CORS_ORIGIN`, `ValidationPipe`, Swagger ở `/docs`.
-- [ ] Exception filter chung, trả lỗi đúng dạng `{ error: { code, message } }`.
-- [ ] Database local: máy đang chạy sẵn **PostgreSQL 18 ở cổng 5432**, nên dùng luôn, **không** chạy thêm `docker compose up postgres` (sẽ trùng cổng). Tạo user và database:
+- [x] `nest new server`, cài `prisma`, `@prisma/client`, `@nestjs/swagger`, `@nestjs/jwt`, `@nestjs/schedule`, `class-validator`, `bcrypt`.
+- [x] `main.ts`: prefix `/api`, CORS theo `CORS_ORIGIN`, `ValidationPipe`, Swagger ở `/docs`.
+- [x] Exception filter chung, trả lỗi đúng dạng `{ error: { code, message } }`.
+- [x] Database local: máy đang chạy sẵn **PostgreSQL 18 ở cổng 5432**, nên dùng luôn, **không** chạy thêm `docker compose up postgres` (sẽ trùng cổng). Tạo user và database:
   ```sql
   CREATE USER khoanda WITH PASSWORD 'doi-mat-khau-nay';
   CREATE DATABASE khoanda OWNER khoanda;
@@ -43,23 +43,23 @@ Nguyên tắc làm:
 
 ### Chiều: seed dữ liệu (F9)
 
-- [ ] `prisma/seed.ts` tạo **tài khoản mẫu** "Minh" với khoảng 3 tháng giao dịch (200–300 dòng):
+- [x] `prisma/seed.ts` tạo **tài khoản mẫu** "Minh" với khoảng 3 tháng giao dịch (200–300 dòng):
   - Thu nhập: lương ngày 5 hằng tháng.
   - Chi thường xuyên: ăn uống, Grab, Shopee, điện nước, Netflix/Spotify (gói định kỳ), chuyển cho mẹ hằng tháng.
   - Chuyển cho người lạ: luôn ≤ 1,5 triệu (để luật `AMOUNT_UNUSUAL` có trung vị).
-- [ ] **Kịch bản lừa dựng sẵn:**
+- [x] **Kịch bản lừa dựng sẵn:**
   - *Làm nhiệm vụ:* hôm nay đã chuyển 500k → 2 triệu cho `0987654321 / MB / TRAN THI B`, note "nap nhiem vu". Lần chuyển 8 triệu tiếp theo phải ra `high`.
   - *Đầu tư lợi nhuận cao:* người nhận đã có 2 báo cáo trong bảng `Report`.
   - *Shop giả:* `sourceUrl` nằm trong danh sách tên miền nhái (`shopee-sale.example`…).
-- [ ] Phân loại giao dịch bằng **luật và từ khoá** (`grab` → transport, `shopee` → shopping, `dien luc` → bills…), đặt `categorySource = rule`.
+- [x] Phân loại giao dịch bằng **luật và từ khoá** (`grab` → transport, `shopee` → shopping, `dien luc` → bills…), đặt `categorySource = rule`.
 
 ### Chiều: Auth, ví, giao dịch
 
-- [ ] `POST /auth/demo`: **mỗi phiên sao chép** dữ liệu mẫu ra một user mới (`isDemo = true`), để nhiều giám khảo thử cùng lúc không đè nhau. Trả `accessToken` và `user`.
-- [ ] `POST /auth/login`, `GET /me` (kèm `hasPasskey`, `hasPin`).
-- [ ] JWT guard dùng chung.
-- [ ] `GET /wallet`.
-- [ ] `GET /transactions?month=&category=`, `PATCH /transactions/:id/category` (ghi `CategoryOverride` để lần sau tự áp dụng).
+- [x] `POST /auth/demo`: **mỗi phiên sao chép** dữ liệu mẫu ra một user mới (`isDemo = true`), để nhiều giám khảo thử cùng lúc không đè nhau. Trả `accessToken` và `user`.
+- [x] `POST /auth/login`, `GET /me` (kèm `hasPasskey`, `hasPin`).
+- [x] JWT guard dùng chung.
+- [x] `GET /wallet`.
+- [x] `GET /transactions?month=&category=`, `PATCH /transactions/:id/category` (ghi `CategoryOverride` để lần sau tự áp dụng).
 - [ ] **Deploy lần đầu lên VPS** (docker compose + Caddy), kiểm `https://api.<domain>/docs`.
 
 **Xong ngày 1:** client đăng nhập dùng thử, xem số dư, lịch sử giao dịch, sửa nhóm chi tiêu.

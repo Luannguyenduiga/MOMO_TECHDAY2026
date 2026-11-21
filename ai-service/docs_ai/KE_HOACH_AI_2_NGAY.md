@@ -24,7 +24,9 @@ Nguyên tắc (nhắc lại từ [README](../README.md)):
   - `embed(texts)`: gọi model embedding.
 - [ ] `app/schemas.py`: `RiskReason`, `ScamMatch`, request/response của từng endpoint, đúng tên trường trong `docs/API.md`.
 - [ ] `Dockerfile` (python:3.11-slim, chạy `uvicorn` ở cổng 8000).
-- [ ] **Chọn model sớm:** thử độ trễ của 2–3 model trên OpenRouter. Ưu tiên model nhỏ, nhanh cho phần chữ (Qwen 2.5 7B/14B hoặc Llama 3.1 8B), Qwen-VL cho ảnh. Ghi kết quả đo vào cuối file này.
+- [ ] **Chọn model sớm:** đã thống nhất dùng **Gemini** (API tương thích OpenAI, xem `.env.example`) cho chữ và ảnh; **Ollama trên máy** (RTX 3050 4GB) cho embedding `bge-m3` và làm dự phòng `qwen2.5:3b`. Đo độ trễ Gemini flash cho từng tác vụ và ghi vào cuối file này.
+  - Embedding dùng `AI_EMBEDDING_BASE_URL` riêng (mặc định Ollama). Chốt model từ đầu, đổi model phải chạy lại `build_index.py`.
+  - Giới hạn độ dài, `max_tokens`, phạm vi chatbot và bước kiểm con số: theo mục **"Giới hạn đầu ra AI"** trong [API.md](../../server/docs_server/API.md).
 
 ### Sáng: kho thủ đoạn và RAG
 - [ ] `data/scams.json`, khoảng 50 mục. Mỗi mục gồm `id`, `title`, `signs[]`, `howItWorks`, `whatToDo[]`, `source`, `url`. Nguồn: cảnh báo của Bộ Công an, Ngân hàng Nhà nước, các ngân hàng. Bắt buộc có các nhóm: làm nhiệm vụ nhận hoa hồng, đầu tư lợi nhuận cao, shop giả, app vay giả, giả shipper, giả công an hoặc ngân hàng, "lấy lại tiền bị lừa".

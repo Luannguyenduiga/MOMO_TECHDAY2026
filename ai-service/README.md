@@ -19,7 +19,7 @@ Microservice AI của Khoan Đã. **Chỉ backend NestJS gọi vào**, không m�
 | Mục           | Công nghệ                                                                                   |
 | -------------- | --------------------------------------------------------------------------------------------- |
 | Framework      | FastAPI, Pydantic, Uvicorn                                                                    |
-| Gọi mô hình | `openai` SDK trỏ tới dịch vụ tương thích OpenAI (ví dụ OpenRouter)                 |
+| Gọi mô hình | `openai` SDK trỏ tới dịch vụ tương thích OpenAI (Gemini làm chính; Ollama trên máy khi phát triển và làm dự phòng)                 |
 | VLM            | Qwen-VL                                                                                       |
 | LLM            | Qwen / Llama mã nguồn mở                                                                   |
 | Embedding      | `bge-m3` hoặc `multilingual-e5` qua API                                                  |
