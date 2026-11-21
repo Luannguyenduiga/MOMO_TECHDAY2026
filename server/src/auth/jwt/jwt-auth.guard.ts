@@ -2,8 +2,7 @@ import { CanActivate, ExecutionContext, Injectable } from '@nestjs/common';
 import { Reflector } from '@nestjs/core';
 import { JwtService } from '@nestjs/jwt';
 import { AppError } from '../../common/app-error';
-import { AuthedRequest, IS_PUBLIC_KEY } from '../decorators/decorators';
-
+import { AuthedRequest, IS_PUBLIC_KEY } from '../../common/decorators';
 /** Guard toàn cục: mọi endpoint cần `Authorization: Bearer <token>`, trừ @Public(). */
 @Injectable()
 export class JwtAuthGuard implements CanActivate {

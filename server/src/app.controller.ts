@@ -1,6 +1,6 @@
 import { Controller, Get } from '@nestjs/common';
 import { ApiTags } from '@nestjs/swagger';
-import { Public } from './auth/decorators/decorators';
+import { Public } from './common/decorators';
 import { PrismaService } from './prisma/prisma.service';
 
 @ApiTags('health')
