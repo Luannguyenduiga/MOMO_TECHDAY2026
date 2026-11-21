@@ -8,11 +8,11 @@
 # ===== Node (client, server) =====
 node_modules/
 .pnpm-store/
-npm-debug.log*
+pnpm-debug.log*
 yarn-debug.log*
 yarn-error.log*
 pnpm-debug.log*
-.npm/
+.pnpm/
 .eslintcache
 *.tsbuildinfo
 
