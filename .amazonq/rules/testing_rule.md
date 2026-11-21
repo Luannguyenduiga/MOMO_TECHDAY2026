@@ -221,6 +221,8 @@ Lưu ý: `pnpm run lint` hiện có `--fix` và sẽ thay đổi file.
 
 Chỉ được tạo file spec trong folder test/ và tạo thư mục của từng module trong đó
 
+Luôn đọc lại toàn bộ src để cập nhật code mới để test
+
 AI service hiện chưa có mã nguồn hoặc cấu hình test:
 
 - Khi đã bổ sung pytest và dependency, dùng `python -m pytest` từ `ai-service/`.
