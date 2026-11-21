@@ -67,3 +67,7 @@ desktop.ini
 
 # Office lock files
 ~$*
+
+#docs
+docs_server
+docs_ai
