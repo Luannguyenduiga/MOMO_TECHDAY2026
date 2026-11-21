@@ -20,11 +20,11 @@ Backend chính của Khoan Đã: ví giả lập, giao dịch, chấm rủi ro b
 
 ```bash
 cd server
-npm install
+pnpm install
 cp ../.env.example .env        # điền giá trị
 npx prisma migrate dev         # tạo bảng
-npm run seed                   # nạp tài khoản mẫu, 3 tháng giao dịch, kịch bản lừa
-npm run start:dev              # http://localhost:3001
+pnpm run seed                   # nạp tài khoản mẫu, 3 tháng giao dịch, kịch bản lừa
+pnpm run start:dev              # http://localhost:3001
 ```
 
 Cần PostgreSQL đang chạy. Nhanh nhất: `docker compose up -d postgres` ở thư mục gốc.

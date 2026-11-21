@@ -243,11 +243,11 @@ Nút **"Tôi nghĩ mình bị lừa"** luôn có ở trang chủ và trong thôn
 
 ```bash
 cd client
-npm install
+pnpm install
 # .env.local
 # NEXT_PUBLIC_API_URL=http://localhost:3001/api
 # NEXT_PUBLIC_VAPID_PUBLIC_KEY=
-npm run dev   # http://localhost:3000
+pnpm run dev   # http://localhost:3000
 ```
 
 Thư viện gợi ý: `@simplewebauthn/browser` · `tesseract.js` · `html5-qrcode` · `next-pwa` (hoặc `@serwist/next`).

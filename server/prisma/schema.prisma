@@ -1,0 +1,301 @@
+// Khoan Đã – Prisma schema
+// Tiền: số nguyên, đơn vị đồng. Thời gian lưu UTC, API trả về +07:00.
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// ===================== Enum =====================
+
+enum TxType {
+  in
+  out
+}
+
+enum Category {
+  food
+  shopping
+  bills
+  transport
+  family
+  entertainment
+  health
+  transfer
+  other
+}
+
+enum CategorySource {
+  rule
+  ai
+  user
+}
+
+enum RiskLevel {
+  low
+  medium
+  high
+}
+
+enum CheckDecision {
+  send
+  vault
+  cancel
+}
+
+enum TransferStatus {
+  sent
+  vaulted
+}
+
+enum VaultOrigin {
+  transfer
+  deposit
+}
+
+enum VaultStatus {
+  holding
+  released_wallet
+  released_recipient
+}
+
+enum ChallengePurpose {
+  register
+  vault_deposit
+  vault_release
+}
+
+enum ActionPurpose {
+  vault_deposit
+  vault_release
+}
+
+enum NotificationType {
+  transfer_followup
+  vault_alert
+  vault_ready
+  insight
+}
+
+// ===================== Người dùng =====================
+
+model User {
+  id            String   @id @default(cuid())
+  email         String   @unique
+  passwordHash  String
+  name          String
+  pinHash       String?
+  balance       Int      @default(0)
+  vaultBalance  Int      @default(0)
+  monthlyBudget Int      @default(0)
+  isDemo        Boolean  @default(false)
+  createdAt     DateTime @default(now())
+
+  transactions        Transaction[]
+  categoryOverrides   CategoryOverride[]
+  transferChecks      TransferCheck[]
+  transfers           Transfer[]
+  vaultItems          VaultItem[]
+  webauthnCredentials WebauthnCredential[]
+  webauthnChallenges  WebauthnChallenge[]
+  actionTokens        ActionToken[]
+  notifications       Notification[]
+  pushSubscriptions   PushSubscription[]
+  reports             Report[]
+}
+
+// ===================== Ví và giao dịch =====================
+
+model Transaction {
+  id                  String         @id @default(cuid())
+  userId              String
+  type                TxType
+  amount              Int
+  counterpartyName    String
+  counterpartyAccount String
+  counterpartyBank    String
+  note                String         @default("")
+  category            Category       @default(other)
+  categorySource      CategorySource @default(rule)
+  createdAt           DateTime       @default(now())
+
+  user     User      @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transfer Transfer?
+
+  @@index([userId, createdAt])
+  @@index([userId, counterpartyAccount])
+}
+
+// Ghi nhớ nhóm người dùng tự sửa, áp dụng cho giao dịch sau với cùng người nhận
+model CategoryOverride {
+  id                  String   @id @default(cuid())
+  userId              String
+  counterpartyAccount String
+  category            Category
+  updatedAt           DateTime @updatedAt
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@unique([userId, counterpartyAccount])
+}
+
+// ===================== Chuyển tiền =====================
+
+// Kết quả POST /transfers/check, hết hạn sau 10 phút, dùng 1 lần
+model TransferCheck {
+  id          String         @id @default(cuid())
+  userId      String
+  payload     Json // { recipient: Party, amount, note, sourceUrl? }
+  riskScore   Int
+  level       RiskLevel
+  reasons     Json // RiskReason[]
+  explanation String
+  scamMatch   Json? // ScamMatch
+  aiUsed      Boolean        @default(false)
+  expiresAt   DateTime
+  usedAt      DateTime?
+  decision    CheckDecision? // lựa chọn của người dùng, lưu để chỉnh luật
+  createdAt   DateTime       @default(now())
+
+  user      User       @relation(fields: [userId], references: [id], onDelete: Cascade)
+  transfer  Transfer?
+  vaultItem VaultItem?
+
+  @@index([userId, createdAt])
+}
+
+model Transfer {
+  id            String         @id @default(cuid())
+  userId        String
+  checkId       String         @unique
+  transactionId String?        @unique // có khi status = sent
+  amount        Int
+  recipient     Json // Party
+  status        TransferStatus
+  createdAt     DateTime       @default(now())
+
+  user        User          @relation(fields: [userId], references: [id], onDelete: Cascade)
+  check       TransferCheck @relation(fields: [checkId], references: [id], onDelete: Cascade)
+  transaction Transaction?  @relation(fields: [transactionId], references: [id], onDelete: SetNull)
+  reports     Report[]
+
+  @@index([userId, createdAt])
+}
+
+// ===================== Két an toàn =====================
+
+model VaultItem {
+  id               String      @id @default(cuid())
+  userId           String
+  checkId          String?     @unique // có khi origin = transfer
+  amount           Int
+  origin           VaultOrigin
+  recipient        Json? // Party
+  recipientAccount String? // tách riêng để cron đếm báo cáo mới
+  holdUntil        DateTime
+  status           VaultStatus @default(holding)
+  latestAlert      String?
+  readyNotified    Boolean     @default(false) // đã tạo thông báo vault_ready
+  lastReportCount  Int         @default(0) // số báo cáo lúc kiểm gần nhất
+  releasedAt       DateTime?
+  createdAt        DateTime    @default(now())
+
+  user  User           @relation(fields: [userId], references: [id], onDelete: Cascade)
+  check TransferCheck? @relation(fields: [checkId], references: [id], onDelete: SetNull)
+
+  @@index([status, holdUntil])
+  @@index([userId])
+}
+
+// ===================== Face ID / PIN =====================
+
+model WebauthnCredential {
+  id           String   @id @default(cuid())
+  userId       String
+  credentialId String   @unique // base64url
+  publicKey    Bytes
+  counter      Int      @default(0)
+  transports   String[]
+  createdAt    DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+model WebauthnChallenge {
+  id        String           @id @default(cuid())
+  userId    String
+  challenge String
+  purpose   ChallengePurpose
+  expiresAt DateTime
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, purpose])
+}
+
+// webauthnToken: hiệu lực 2 phút, dùng 1 lần, gắn với purpose
+model ActionToken {
+  token     String        @id
+  userId    String
+  purpose   ActionPurpose
+  expiresAt DateTime
+  usedAt    DateTime?
+  createdAt DateTime      @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId])
+}
+
+// ===================== Thông báo =====================
+
+model Notification {
+  id        String           @id @default(cuid())
+  userId    String
+  type      NotificationType
+  title     String
+  body      String
+  action    Json? // { kind, transferId?, vaultItemId? }
+  read      Boolean          @default(false)
+  sendAt    DateTime         @default(now()) // chỉ trả về khi sendAt <= now
+  pushedAt  DateTime? // đã đẩy Web Push
+  createdAt DateTime         @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, sendAt])
+  @@index([pushedAt, sendAt])
+}
+
+model PushSubscription {
+  id        String   @id @default(cuid())
+  userId    String
+  endpoint  String   @unique
+  keys      Json // { p256dh, auth }
+  createdAt DateTime @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+}
+
+// ===================== Báo cáo =====================
+
+model Report {
+  id               String   @id @default(cuid())
+  reporterId       String? // null = báo cáo cộng đồng nạp sẵn trong seed
+  transferId       String?
+  recipientAccount String
+  description      String
+  createdAt        DateTime @default(now())
+
+  reporter User?     @relation(fields: [reporterId], references: [id], onDelete: SetNull)
+  transfer Transfer? @relation(fields: [transferId], references: [id], onDelete: SetNull)
+
+  @@index([recipientAccount, createdAt])
+}
