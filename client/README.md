@@ -17,18 +17,6 @@ Website dạng PWA: ví giả lập, chuyển tiền có kiểm rủi ro, két a
 
 **Client chỉ gọi backend NestJS**, không bao giờ gọi thẳng AI service.
 
-### Lịch backend có endpoint (theo [kế hoạch server](../server/docs_server/KE_HOACH_SERVER_3_NGAY.md))
-
-| Cuối ngày | Có sẵn | Client làm trước bằng dữ liệu giả |
-|---|---|---|
-| 1 | Auth, ví, giao dịch | — |
-| 2 | Chuyển tiền, két, Face ID / PIN | Màn cảnh báo rủi ro, két |
-| 3 | Thông báo, kiểm nhanh, tổng kết, trợ lý, báo cáo | Màn trợ lý, kiểm nhanh |
-
-Endpoint nào chưa có thì dùng dữ liệu giả theo đúng ví dụ JSON bên dưới (gợi ý: MSW hoặc file `mocks/*.json`), đổi sang API thật chỉ cần sửa một chỗ.
-
----
-
 ## Kiểu dữ liệu dùng chung (TypeScript)
 
 ```ts
