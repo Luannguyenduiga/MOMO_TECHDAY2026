@@ -1,0 +1,200 @@
+"""Client gọi model qua API tương thích OpenAI (Gemini chính, Ollama dự phòng).
+
+Quy tắc (xem ai-service/docs_ai/KE_HOACH_AI_2_NGAY.md):
+- Mỗi lời gọi model tối đa `llm_call_timeout_seconds`, cả request tối đa `request_budget_seconds`.
+- Model chính lỗi hoặc quá hạn thì chuyển sang dự phòng nếu còn thời gian.
+- Đầu ra sai định dạng (JSON hỏng, sai schema, hoặc `validate` từ chối) thì sinh lại đúng 1 lần,
+  vẫn sai thì ném LLMError để API trả 502.
+"""
+
+from __future__ import annotations
+
+import json
+import logging
+import re
+import time
+from dataclasses import dataclass
+from typing import Any, Callable, TypeVar
+
+import numpy as np
+from openai import AsyncOpenAI
+from pydantic import BaseModel, ValidationError
+
+from app.config import Settings
+
+logger = logging.getLogger(__name__)
+
+T = TypeVar("T", bound=BaseModel)
+
+MAX_FORMAT_ATTEMPTS = 2  # lần đầu + sinh lại 1 lần
+
+
+class LLMError(Exception):
+    """Model lỗi, hết giờ hoặc trả sai định dạng hai lần. API đổi thành HTTP 502."""
+
+
+class OutputRejected(ValueError):
+    """Hàm `validate` ném lỗi này khi đầu ra đúng schema nhưng sai nội dung (vd. con số tự tạo)."""
+
+
+@dataclass
+class Provider:
+    name: str
+    client: Any  # AsyncOpenAI hoặc đối tượng giả trong test
+    model: str
+    reasoning_effort: str | None = None  # chỉ gửi cho Gemini; Ollama không cần
+
+
+_FENCE_RE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
+
+
+def parse_json_output(raw: str | None, schema: type[T]) -> T:
+    """Đọc JSON từ câu trả lời của model, chấp nhận cả khi bị bọc trong ```json ... ```."""
+    if not raw or not raw.strip():
+        raise ValueError("empty output")
+    text = raw.strip()
+    match = _FENCE_RE.match(text)
+    if match:
+        text = match.group(1)
+    return schema.model_validate(json.loads(text))
+
+
+def _schema_instruction(schema: type[BaseModel]) -> str:
+    return (
+        "Chỉ trả về MỘT đối tượng JSON hợp lệ, không kèm chữ nào khác, theo JSON Schema sau:\n"
+        + json.dumps(schema.model_json_schema(), ensure_ascii=False)
+    )
+
+
+class LLMClient:
+    def __init__(
+        self,
+        settings: Settings,
+        *,
+        primary: Provider | None = None,
+        fallback: Provider | None = None,
+        vision: Provider | None = None,
+        embedder: Provider | None = None,
+        clock: Callable[[], float] = time.monotonic,
+    ) -> None:
+        self.settings = settings
+        self._clock = clock
+        self.primary = primary or Provider(
+            "primary",
+            AsyncOpenAI(api_key=settings.ai_api_key or "missing", base_url=settings.ai_base_url, max_retries=0),
+            settings.ai_model_text,
+            settings.ai_reasoning_effort or None,
+        )
+        if fallback is None and settings.has_fallback:
+            fallback = Provider(
+                "fallback",
+                AsyncOpenAI(
+                    api_key=settings.fallback_ai_api_key or "ollama",
+                    base_url=settings.fallback_ai_base_url,
+                    max_retries=0,
+                ),
+                settings.fallback_ai_model,
+                settings.fallback_ai_reasoning_effort or None,
+            )
+        self.fallback = fallback
+        self.vision = vision or Provider(
+            "vision", self.primary.client, settings.ai_model_vision, settings.ai_reasoning_effort or None
+        )
+        self.embedder = embedder or Provider(
+            "embedding",
+            AsyncOpenAI(
+                api_key=(settings.ai_embedding_api_key if settings.ai_embedding_base_url else settings.ai_api_key)
+                or "missing",
+                base_url=settings.ai_embedding_base_url or settings.ai_base_url,
+                max_retries=0,
+            ),
+            settings.ai_model_embedding,
+        )
+
+    # ---------- Chat có cấu trúc ----------
+
+    async def chat_json(
+        self,
+        messages: list[dict[str, Any]],
+        schema: type[T],
+        *,
+        max_tokens: int = 300,
+        temperature: float = 0.2,
+        use_vision: bool = False,
+        validate: Callable[[T], None] | None = None,
+    ) -> T:
+        """Gọi model, trả về đối tượng `schema` đã kiểm.
+
+        `validate(result)` ném OutputRejected nếu nội dung không chấp nhận được; khi đó sinh lại 1 lần.
+        """
+        deadline = self._clock() + self.settings.request_budget_seconds
+        full_messages = [{"role": "system", "content": _schema_instruction(schema)}, *messages]
+
+        providers = [self.vision] if use_vision else [self.primary]
+        if self.fallback and not use_vision:
+            providers.append(self.fallback)
+
+        format_failures = 0
+        last_error: str = "no provider"
+        for provider in providers:
+            while format_failures < MAX_FORMAT_ATTEMPTS:
+                remaining = deadline - self._clock()
+                if remaining < self.settings.min_attempt_seconds:
+                    raise LLMError(f"out of time ({last_error})")
+                timeout = min(self.settings.llm_call_timeout_seconds, remaining)
+                extra: dict[str, Any] = {}
+                if provider.reasoning_effort:
+                    extra["reasoning_effort"] = provider.reasoning_effort
+                try:
+                    resp = await provider.client.chat.completions.create(
+                        model=provider.model,
+                        messages=full_messages,
+                        response_format={"type": "json_object"},
+                        max_tokens=max_tokens,
+                        temperature=temperature,
+                        timeout=timeout,
+                        **extra,
+                    )
+                except Exception as exc:  # timeout, mất mạng, 429, 5xx...
+                    last_error = f"{provider.name}: {type(exc).__name__}"
+                    logger.warning("LLM call failed: %s", last_error)
+                    break  # chuyển sang provider kế tiếp
+
+                raw = resp.choices[0].message.content if resp.choices else None
+                try:
+                    result = parse_json_output(raw, schema)
+                    if validate:
+                        validate(result)
+                    return result
+                except (ValueError, ValidationError) as exc:
+                    # json.JSONDecodeError, ValidationError và OutputRejected đều là ValueError
+                    format_failures += 1
+                    last_error = f"{provider.name}: bad output ({type(exc).__name__})"
+                    logger.warning("LLM output rejected: %s", last_error)
+
+            if format_failures >= MAX_FORMAT_ATTEMPTS:
+                break  # sai định dạng hai lần: không thử provider khác, trả 502
+
+        raise LLMError(last_error)
+
+    # ---------- Embedding ----------
+
+    async def embed(self, texts: list[str], *, timeout: float | None = None) -> np.ndarray:
+        """Trả về ma trận (len(texts), dim) đã chuẩn hoá L2. Lỗi thì ném LLMError."""
+        if not texts:
+            raise ValueError("texts must not be empty")
+        try:
+            resp = await self.embedder.client.embeddings.create(
+                model=self.embedder.model,
+                input=texts,
+                timeout=timeout if timeout is not None else self.settings.llm_call_timeout_seconds,
+            )
+        except Exception as exc:
+            raise LLMError(f"embedding: {type(exc).__name__}") from exc
+
+        vectors = np.asarray([item.embedding for item in resp.data], dtype=np.float32)
+        if vectors.ndim != 2 or vectors.shape[0] != len(texts):
+            raise LLMError("embedding: unexpected shape")
+        norms = np.linalg.norm(vectors, axis=1, keepdims=True)
+        norms[norms == 0] = 1.0
+        return vectors / norms
