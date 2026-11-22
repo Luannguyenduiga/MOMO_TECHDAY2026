@@ -10,9 +10,13 @@ export const ErrorCode = {
   NOT_FOUND: 404,
   CHECK_ALREADY_USED: 409,
   EMAIL_TAKEN: 409,
+  ALREADY_RELEASED: 409,
+  ALREADY_REPORTED: 409,
   CHECK_EXPIRED: 410,
   IMAGE_TOO_LARGE: 413,
+  UNSUPPORTED_MEDIA: 415,
   VAULT_LOCKED: 423,
+  TOO_MANY_REQUESTS: 429,
 } as const;
 
 export type ErrorCodeName = keyof typeof ErrorCode;
