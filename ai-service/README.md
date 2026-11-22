@@ -42,17 +42,25 @@ uvicorn app.main:app --reload --port 8000
 ```
 ai-service/
 ├── app/
-│   ├── main.py            # khởi tạo FastAPI, kiểm tra X-Internal-Key
-│   ├── routers/           # extract, explain, rag, classify, summarize, chat
-│   ├── llm.py             # client gọi mô hình, retry, chuyển sang dự phòng
-│   ├── prompts/           # prompt từng tác vụ (tiếng Việt)
-│   └── schemas.py         # kiểu dữ liệu Pydantic
+│   ├── main.py            # khởi tạo FastAPI, kiểm tra X-Internal-Key, lỗi model → 502
+│   ├── config.py          # đọc .env
+│   ├── schemas.py         # kiểu dữ liệu Pydantic của cả 7 endpoint
+│   ├── llm/               # LLM: gọi model chữ, ảnh, embedding; retry, dự phòng
+│   │   └── client.py
+│   ├── rag/               # RAG: kho thủ đoạn và tìm kiếm
+│   │   ├── corpus.py      # đọc, kiểm data/scams.json
+│   │   └── search.py      # (sắp làm) cosine numpy + dự phòng từ khoá
+│   ├── vision/            # đọc ảnh (VLM Gemini); OCR chữ chạy ở client bằng Tesseract.js
+│   │   ├── image.py       # (sắp làm) thu nhỏ ảnh ≤ 1280px, chỉ trong bộ nhớ
+│   │   └── extract.py     # (sắp làm) trích dữ liệu theo kind
+│   ├── routers/           # (sắp làm) rag, explain, classify, extract, summarize, chat
+│   └── prompts/           # (sắp làm) prompt từng tác vụ (tiếng Việt)
 ├── data/
 │   ├── scams.json         # kho thủ đoạn: tiêu đề, dấu hiệu, cách xử lý, nguồn, link
 │   └── scams_index.npz    # embedding tính sẵn
 ├── scripts/
-│   └── build_index.py
-├── tests/                 # ảnh mẫu và câu hỏi mẫu để thử chất lượng
+│   └── build_index.py     # tính embedding cho kho → scams_index.npz
+├── tests/                 # pytest, mock model; chia theo llm/, rag/, ...
 └── requirements.txt
 ```
 
