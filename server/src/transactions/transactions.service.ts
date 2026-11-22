@@ -2,32 +2,15 @@ import { Injectable } from '@nestjs/common';
 import { Prisma, Transaction } from '@prisma/client';
 import { AppError } from '../common/app-error';
 import { PrismaService } from '../prisma/prisma.service';
+import { monthRangeVN, toVNIso } from '../common/time';
 import {
   TransactionDto,
   TransactionResponseDto,
   UpdateTransactionDto,
 } from './dto/transaction.dto';
 
-const VN_OFFSET_MS = 7 * 3600_000; //Độ lệch múi giờ VN (UTC+7) tính bằng ms
-
-/** "2026-11" → [đầu tháng, đầu tháng sau) theo giờ VN, đổi ra UTC để query. */
-function monthRangeVN(month: string): { gte: Date; lt: Date } {
-  const [y, m] = month.split('-').map(Number); // YYYY-MM
-  return {
-    gte: new Date(Date.UTC(y, m - 1, 1) - VN_OFFSET_MS), // vd: 00:00:00 01/11/2026
-    lt: new Date(Date.UTC(y, m, 1) - VN_OFFSET_MS), // vd: 00:00:00 01/12/2026
-  };
-}
-
-// Format a Date to a VN ISO string (YYYY-MM-DDTHH:mm:ss+07:00)
-function toVNIso(d: Date): string {
-  return (
-    new Date(d.getTime() + VN_OFFSET_MS).toISOString().slice(0, 19) + '+07:00' // Cộng 7h để toISOString() in ra số giờ đúng của VN, cắt bỏ ".000Z" và gắn "+07:00"
-  );
-}
-
 // Return info of a Transaction as a TransactionResponseDto
-function toDto(t: Transaction): TransactionResponseDto {
+export function toDto(t: Transaction): TransactionResponseDto {
   return {
     id: t.id,
     type: t.type,

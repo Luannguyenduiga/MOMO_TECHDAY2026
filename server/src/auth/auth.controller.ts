@@ -8,11 +8,16 @@ import {
 import { AuthService } from './auth.service';
 import { CurrentUser, Public, type AuthUser } from '../common/decorators';
 import { AuthResponseDto, LoginDto, MeDto, RegisterDto } from './dto/dto';
+import { SetPinDto, VerifyPinDto, WebauthnTokenDto } from './dto/pin.dto';
+import { PinService } from './pin.service';
 
 @ApiTags('auth')
 @Controller()
 export class AuthController {
-  constructor(private readonly auth: AuthService) {}
+  constructor(
+    private readonly auth: AuthService,
+    private readonly pin: PinService,
+  ) {}
 
   @Public()
   @Post('auth/demo')
@@ -43,5 +48,22 @@ export class AuthController {
   @ApiOkResponse({ type: MeDto })
   me(@CurrentUser() user: AuthUser) {
     return this.auth.me(user.id);
+  }
+
+  /** Đặt PIN lần đầu, hoặc đổi PIN (cần currentPin). */
+  @ApiBearerAuth()
+  @Post('auth/pin/set')
+  @HttpCode(200)
+  setPin(@CurrentUser() user: AuthUser, @Body() dto: SetPinDto) {
+    return this.pin.set(user.id, dto.pin, dto.currentPin);
+  }
+
+  /** PIN đúng → webauthnToken (2 phút, dùng 1 lần, gắn purpose), dùng thay Face ID. */
+  @ApiBearerAuth()
+  @Post('auth/pin/verify')
+  @HttpCode(200)
+  @ApiOkResponse({ type: WebauthnTokenDto })
+  verifyPin(@CurrentUser() user: AuthUser, @Body() dto: VerifyPinDto) {
+    return this.pin.verify(user.id, dto.pin, dto.purpose);
   }
 }

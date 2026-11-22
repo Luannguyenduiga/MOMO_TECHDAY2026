@@ -1,11 +1,15 @@
-import { Module } from '@nestjs/common';
+import { Global, Module } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import { APP_GUARD } from '@nestjs/core';
 import { JwtModule } from '@nestjs/jwt';
+import { ActionTokenService } from './action-token.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt/jwt-auth.guard';
+import { PinService } from './pin.service';
 
+// Global để transfers, vault, webauthn dùng ActionTokenService mà không import vòng
+@Global()
 @Module({
   imports: [
     JwtModule.registerAsync({
@@ -18,7 +22,12 @@ import { JwtAuthGuard } from './jwt/jwt-auth.guard';
     }),
   ],
   controllers: [AuthController],
-  providers: [AuthService, { provide: APP_GUARD, useClass: JwtAuthGuard }],
-  exports: [AuthService],
+  providers: [
+    AuthService,
+    PinService,
+    ActionTokenService,
+    { provide: APP_GUARD, useClass: JwtAuthGuard },
+  ],
+  exports: [AuthService, ActionTokenService],
 })
 export class AuthModule {}
