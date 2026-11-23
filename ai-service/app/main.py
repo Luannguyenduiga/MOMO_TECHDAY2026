@@ -9,6 +9,8 @@ from fastapi.responses import JSONResponse
 
 from app.config import Settings, get_settings
 from app.llm import LLMClient, LLMError
+from app.rag.search import ScamIndex
+from app.routers import rag as rag_router
 from app.schemas import HealthResponse
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s %(levelname)s %(name)s: %(message)s")
@@ -21,11 +23,17 @@ def _error(status: int, code: str, message: str) -> JSONResponse:
     return JSONResponse(status_code=status, content={"error": {"code": code, "message": message}})
 
 
-def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -> FastAPI:
+def create_app(
+    settings: Settings | None = None,
+    llm: LLMClient | None = None,
+    rag: ScamIndex | None = None,
+) -> FastAPI:
     settings = settings or get_settings()
     app = FastAPI(title="Khoan Da AI service", version="0.1.0")
     app.state.settings = settings
     app.state.llm = llm or LLMClient(settings)
+    # Nạp kho thủ đoạn + embedding một lần lúc khởi động
+    app.state.rag = rag or ScamIndex.load(settings.ai_model_embedding)
 
     expected_key = settings.ai_internal_key.encode()
 
@@ -50,6 +58,8 @@ def create_app(settings: Settings | None = None, llm: LLMClient | None = None) -
     @app.get("/health", response_model=HealthResponse)
     async def health() -> HealthResponse:
         return HealthResponse()
+
+    app.include_router(rag_router.router)
 
     return app
 
