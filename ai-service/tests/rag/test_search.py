@@ -101,6 +101,18 @@ def test_keyword_search_matches_unaccented_query_and_scores_in_range():
     assert all(0 < m.score <= 1 for m in matches)
 
 
+def test_single_word_keyword_is_not_counted_twice():
+    # "shipper" là từ khoá một chữ: chỉ tính trong phần trùng từ (0.5), không cộng thêm 0.25 cụm
+    assert _index().keyword_search("shipper", 1)[0].score == pytest.approx(0.5)
+
+
+def test_rare_words_outweigh_common_words():
+    # "phí" có ở 2/3 thủ đoạn, "ship" chỉ có ở shipper → shipper phải đứng đầu dù loan cũng khớp "phí"
+    matches = _index().keyword_search("phí ship", 2)
+    assert matches[0].id == "scam_shipper"
+    assert matches[0].score > matches[1].score
+
+
 def test_keyword_search_returns_nothing_when_no_overlap():
     assert _index().keyword_search("thời tiết hôm nay đẹp quá", 3) == []
     assert _index().keyword_search("!!! ...", 3) == []
