@@ -1,0 +1,16 @@
+# Model fine-tune cho /v1/classify (Qwen3-4B-Instruct-2507 + LoRA, Q4_K_M).
+# Tạo:  ollama create khoanda-classify -f Modelfile   (chạy trong ai-service/models)
+FROM ./khoanda-classify-Q4_K_M.gguf
+
+# ChatML của Qwen3 Instruct (bản 2507 không có <think>)
+TEMPLATE """{{- range .Messages }}<|im_start|>{{ .Role }}
+{{ .Content }}<|im_end|>
+{{ end }}<|im_start|>assistant
+"""
+
+PARAMETER temperature 0
+# 2048 + num_gpu 99: cả model nằm trên RTX 3050 4GB (để Ollama tự chia thì ~30% chạy CPU, chậm 2-3 lần)
+PARAMETER num_ctx 2048
+PARAMETER num_gpu 99
+PARAMETER stop <|im_end|>
+PARAMETER stop <|im_start|>
