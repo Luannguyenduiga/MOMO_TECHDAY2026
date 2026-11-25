@@ -10,6 +10,7 @@ from fastapi.responses import JSONResponse
 from app.config import Settings, get_settings
 from app.llm import LLMClient, LLMError
 from app.rag.search import ScamIndex
+from app.routers import ai as ai_router
 from app.routers import rag as rag_router
 from app.schemas import HealthResponse
 
@@ -60,6 +61,7 @@ def create_app(
         return HealthResponse()
 
     app.include_router(rag_router.router)
+    app.include_router(ai_router.router)
 
     return app
 

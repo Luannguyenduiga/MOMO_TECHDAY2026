@@ -110,11 +110,16 @@ class ScamIndex:
 
     # ---------- Tìm ----------
 
-    async def search(self, query: str, top_k: int, llm: LLMClient) -> list[ScoredScamMatch]:
-        """Embedding trước; gọi embedding lỗi hoặc không có index thì dùng từ khoá."""
+    async def search(
+        self, query: str, top_k: int, llm: LLMClient, *, embed_timeout: float | None = None
+    ) -> list[ScoredScamMatch]:
+        """Embedding trước; gọi embedding lỗi hoặc không có index thì dùng từ khoá.
+
+        `embed_timeout`: dùng khi RAG chỉ là một bước trong request khác (explain-risk, chat).
+        """
         if self.vectors is not None:
             try:
-                q = (await llm.embed([query]))[0]
+                q = (await llm.embed([query], timeout=embed_timeout))[0]
                 if q.shape[0] == self.dim:
                     return self._top(self.vectors @ q, top_k)
                 logger.warning("RAG: embedding %d chiều, index %d chiều", q.shape[0], self.dim)
