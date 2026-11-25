@@ -85,8 +85,12 @@ Nguyên tắc (nhắc lại từ [README](../README.md)):
 
 | Tác vụ | Model | Độ trễ trung bình | Ghi chú |
 |---|---|---|---|
-| explain-risk | | | |
-| classify (50 dòng) | | | |
-| extract (VLM) | | | |
-| chat | | | |
-| embedding | | | |
+| explain-risk | gemini-3.5-flash-lite (minimal) + RAG embedding | 1,59 s (max 1,79 s, n=2) | gồm embedding câu truy vấn; gắn đúng `scam_task` |
+| classify (8 dòng) | gemini-3.5-flash-lite | 0,88 s | 8/8 đúng nhóm; chưa đo lô 50 dòng |
+| extract (chữ) | gemini-3.5-flash-lite | 0,89 s | invitation từ text OCR |
+| extract (VLM) | gemini-3.5-flash-lite | 1,43 s | payment_page ảnh 900×600 |
+| summarize-month | gemini-3.5-flash-lite | 0,81 s | có/không ngân sách |
+| chat | gemini-3.5-flash-lite | 1,03 s (max 1,54 s, n=6) | 5 loại câu hỏi + 1 câu ngoài phạm vi |
+| embedding | gemini-embedding-001 | (nằm trong explain-risk/chat) | timeout riêng 0,8 s |
+
+Đo ngày 25/11/2026 bằng `python scripts/smoke_live.py`, mỗi trường hợp chạy 1 lần (chưa đủ để tính p95).
