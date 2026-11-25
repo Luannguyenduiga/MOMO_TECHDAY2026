@@ -5,7 +5,9 @@ Tên trường giữ camelCase đúng như hợp đồng với backend.
 
 from typing import Annotated, Literal
 
-from pydantic import BaseModel, ConfigDict, Field
+import re
+
+from pydantic import BaseModel, BeforeValidator, ConfigDict, Field, model_validator
 
 RiskLevel = Literal["low", "medium", "high"]
 Category = Literal[
@@ -124,41 +126,91 @@ class ClassifyResponse(_Model):
 ExtractKind = Literal["transaction_history", "invitation", "payment_page"]
 
 
+# Ảnh base64 tối đa ~8 MB (ảnh gốc ~6 MB), chữ tối đa 20.000 ký tự
+MAX_IMAGE_BASE64_CHARS = 8_000_000
+
+
 class ExtractRequest(_Model):
     kind: ExtractKind
-    imageBase64: str | None = None
-    url: str | None = None
-    text: str | None = None
+    imageBase64: str | None = Field(default=None, max_length=MAX_IMAGE_BASE64_CHARS)
+    url: str | None = Field(default=None, max_length=2000)
+    text: str | None = Field(default=None, max_length=20_000)
+
+    @model_validator(mode="after")
+    def _need_content(self):
+        if not (self.imageBase64 or (self.text and self.text.strip())):
+            raise ValueError("cần imageBase64 hoặc text")
+        return self
+
+
+def _loose_amount(v):
+    """Model đôi khi trả "1.500.000đ" hoặc "2,5 triệu" thay vì số nguyên: đổi về int VND, không đọc được thì None."""
+    if v is None or isinstance(v, bool):
+        return None
+    if isinstance(v, (int, float)):
+        return abs(int(round(v)))
+    if isinstance(v, str):
+        t = v.strip().lower()
+        m = re.search(r"(\d+(?:[.,]\d+)*)\s*(tỷ|tỉ|triệu|tr|nghìn|ngàn|k)?", t)
+        if not m:
+            return None
+        num, unit = m.group(1), m.group(2)
+        scale = {"tỷ": 1e9, "tỉ": 1e9, "triệu": 1e6, "tr": 1e6, "nghìn": 1e3, "ngàn": 1e3, "k": 1e3}.get(unit or "", 1)
+        if scale > 1:
+            return int(round(float(num.replace(",", ".")) * scale)) if num.count(".") + num.count(",") <= 1 else None
+        return int(re.sub(r"[.,]", "", num))
+    return None
+
+
+LooseAmount = Annotated[int | None, BeforeValidator(_loose_amount)]
+
+
+def _loose_type(v):
+    if v is None:
+        return None
+    t = str(v).strip().lower()
+    if t in {"out", "chi", "ra", "debit", "-", "chuyển đi", "thanh toán"}:
+        return "out"
+    if t in {"in", "thu", "vào", "credit", "+", "nhận"}:
+        return "in"
+    return None
+
+
+def _loose_list(v):
+    return [str(x) for x in v if x] if isinstance(v, list) else []
 
 
 class InvitationExtract(_Model):
     kind: Literal["invitation"] = "invitation"
     merchantName: str | None = None
-    amount: Amount | None = None
+    amount: LooseAmount = None
     recipient: str | None = None
-    claims: list[str] = Field(default_factory=list)
+    claims: Annotated[list[str], BeforeValidator(_loose_list)] = Field(default_factory=list)
 
 
 class PaymentPageExtract(_Model):
     kind: Literal["payment_page"] = "payment_page"
     merchantName: str | None = None
     domain: str | None = None
-    amount: Amount | None = None
+    amount: LooseAmount = None
     recipient: str | None = None
-    redFlags: list[str] = Field(default_factory=list)
+    redFlags: Annotated[list[str], BeforeValidator(_loose_list)] = Field(default_factory=list)
 
 
 class ExtractedTransaction(_Model):
     date: str | None = None
-    amount: Amount | None = None
-    type: Literal["in", "out"] | None = None
+    amount: LooseAmount = None
+    type: Annotated[Literal["in", "out"] | None, BeforeValidator(_loose_type)] = None
     counterparty: str | None = None
     note: str | None = None
 
 
 class TransactionHistoryExtract(_Model):
     kind: Literal["transaction_history"] = "transaction_history"
-    transactions: list[ExtractedTransaction] = Field(default_factory=list)
+    # Quá 50 dòng thì cắt bớt, không bắt model sinh lại
+    transactions: Annotated[
+        list[ExtractedTransaction], BeforeValidator(lambda v: v[:50] if isinstance(v, list) else [])
+    ] = Field(default_factory=list)
 
 
 ExtractResponse = Annotated[

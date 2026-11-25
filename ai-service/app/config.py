@@ -42,6 +42,12 @@ class Settings(BaseSettings):
     fallback_ai_api_key: str = os.getenv("FALLBACK_AI_API_KEY") or ""
     fallback_ai_base_url: str = os.getenv("FALLBACK_AI_BASE_URL") or ""
     fallback_ai_model: str = os.getenv("FALLBACK_AI_MODEL") or ""
+    fallback_ai_reasoning_effort: str = os.getenv("FALLBACK_AI_REASONING_EFFORT") or ""
+
+    # RAG: điểm tối thiểu để explain-risk gắn scamMatch; embedding trong một request tối đa ngần này giây
+    rag_match_min_score: float = 0.55
+    rag_embed_timeout_seconds: float = 0.8
+
     @property
     def has_fallback(self) -> bool:
         return bool(self.fallback_ai_base_url and self.fallback_ai_model)

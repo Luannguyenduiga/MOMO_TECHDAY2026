@@ -122,13 +122,25 @@ class LLMClient:
         temperature: float = 0.2,
         use_vision: bool = False,
         validate: Callable[[T], None] | None = None,
+        budget: float | None = None,
     ) -> T:
         """Gọi model, trả về đối tượng `schema` đã kiểm.
 
         `validate(result)` ném OutputRejected nếu nội dung không chấp nhận được; khi đó sinh lại 1 lần.
+        `budget`: số giây còn lại của request (khi đã tiêu một phần cho RAG); mặc định cả ngân sách.
         """
-        deadline = self._clock() + self.settings.request_budget_seconds
-        full_messages = [{"role": "system", "content": _schema_instruction(schema)}, *messages]
+        if budget is None:
+            budget = self.settings.request_budget_seconds
+        deadline = self._clock() + min(budget, self.settings.request_budget_seconds)
+        # Gộp chỉ dẫn schema vào system prompt có sẵn: chỉ một tin system cho mọi provider
+        instruction = _schema_instruction(schema)
+        if messages and messages[0].get("role") == "system" and isinstance(messages[0].get("content"), str):
+            full_messages = [
+                {"role": "system", "content": f"{messages[0]['content']}\n\n{instruction}"},
+                *messages[1:],
+            ]
+        else:
+            full_messages = [{"role": "system", "content": instruction}, *messages]
 
         providers = [self.vision] if use_vision else [self.primary]
         if self.fallback and not use_vision:
