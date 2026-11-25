@@ -64,6 +64,20 @@ ai-service/
 └── requirements.txt
 ```
 
+## Chạy test
+
+Từ `ai-service/`, chạy:
+
+```bash
+python scripts/run_tests.py
+python scripts/run_tests.py tests/rag -q
+```
+
+Cache pytest nằm trong `.artifacts/pytest-cache/`; cache Python nằm trong
+`.artifacts/python-cache/`. Thư mục `.artifacts/` được bỏ qua bởi Git và Docker.
+Dùng lệnh trên để tránh sinh `__pycache__/` rải trong mã nguồn khi chạy test.
+Nếu chạy trực tiếp `python -m pytest`, chỉ cache pytest được gom tự động.
+
 ## Nguyên tắc
 
 - Mọi đầu ra dùng **JSON có cấu trúc** (structured output), kiểm bằng Pydantic. Sai định dạng thì thử lại một lần, vẫn sai thì trả lỗi để backend dùng dự phòng.
