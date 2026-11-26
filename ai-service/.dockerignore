@@ -8,3 +8,5 @@ __pycache__
 .artifacts
 tests
 docs_ai
+# Data fine-tune (~48 MB) chỉ dùng trên Colab, không cần trong image
+data/finetune

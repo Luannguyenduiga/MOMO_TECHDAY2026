@@ -48,6 +48,13 @@ venv/
 .ruff_cache/
 *.egg-info/
 
+# ===== Model fine-tune (vượt giới hạn 100 MB của GitHub; lưu trên HF Hub / Google Drive) =====
+*.safetensors
+*.gguf
+*.bin
+ai-service/models/*
+!ai-service/models/Modelfile
+
 # ===== Docker / local data =====
 pgdata/
 caddy_data/
