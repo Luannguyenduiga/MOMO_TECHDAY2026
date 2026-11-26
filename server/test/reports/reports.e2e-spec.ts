@@ -79,11 +79,11 @@ describe('Reports (e2e)', () => {
   });
 
   describe('GET /api/help/scam-guide', () => {
-    // BUG-05: thiếu @Public() → endpoint yêu cầu token dù là public guide
-    it('thiếu token → 401 (BUG-05: nên là 200 sau khi thêm @Public())', () =>
+    // BUG-05 đã sửa: endpoint public, không cần token
+    it('thiếu token → 200 (public)', () =>
       request(app.getHttpServer())
         .get('/api/help/scam-guide')
-        .expect(401));
+        .expect(200));
 
     it('có token → trả danh sách guide', async () => {
       const res = await request(app.getHttpServer())

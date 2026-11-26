@@ -10,7 +10,13 @@ services:
     volumes:
       - pgdata:/var/lib/postgresql/data
     ports:
-      - "127.0.0.1:5432:5432"   # chỉ mở cho máy VPS, không ra internet
+      # Chỉ mở cho máy VPS, không ra internet. Trên Windows nếu 5432 bị chiếm thì đặt POSTGRES_HOST_PORT=5434.
+      - "127.0.0.1:${POSTGRES_HOST_PORT:-5432}:5432"
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 5s
+      timeout: 3s
+      retries: 10
 
   ai-service:
     build: ./ai-service
@@ -26,9 +32,13 @@ services:
     environment:
       DATABASE_URL: postgresql://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
       AI_SERVICE_URL: http://ai-service:8000
+      # Lần chạy đầu trên DB mới: RUN_SEED=1 docker compose up -d, sau đó bỏ đi.
+      RUN_SEED: ${RUN_SEED:-0}
     depends_on:
-      - postgres
-      - ai-service
+      postgres:
+        condition: service_healthy   # chờ DB sẵn sàng rồi mới migrate
+      ai-service:
+        condition: service_started
     expose:
       - "3001"
 
