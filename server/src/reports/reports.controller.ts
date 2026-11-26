@@ -1,6 +1,6 @@
 import { Body, Controller, Get, HttpCode, Post, Query } from '@nestjs/common';
 import { ApiBearerAuth, ApiTags } from '@nestjs/swagger';
-import { CurrentUser, type AuthUser } from '../common/decorators';
+import { CurrentUser, Public, type AuthUser } from '../common/decorators';
 import { CreateReportDto, ScamGuideQueryDto } from './dto/report.dto';
 import { ReportsService } from './reports.service';
 
@@ -16,7 +16,8 @@ export class ReportsController {
     return this.reports.create(user.id, dto);
   }
 
-  /** Không truyền type thì trả mọi loại. */
+  // This endpoint is public and does not require authentication//
+  @Public()
   @Get('help/scam-guide')
   guide(@Query() q: ScamGuideQueryDto) {
     return this.reports.guide(q.type);

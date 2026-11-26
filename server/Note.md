@@ -126,16 +126,16 @@ Field `createdAt` trong `NotificationDto` thực ra là thời điểm gửi (`s
 
 ## Trạng thái test
 
-| Module | File | Trạng thái |
-|---|---|---|
-| auth | `test/auth/auth.e2e-spec.ts` | ✅ 14/14 PASS |
-| auth PIN | `test/auth/pin.e2e-spec.ts` | Chưa chạy |
-| transactions | `test/transactions/transactions.e2e-spec.ts` | ✅ 15/15 PASS (BUG-01 che khuất) |
-| wallet | `test/wallet/wallet.e2e-spec.ts` | Chưa chạy |
-| transfers | `test/transfers/transfers.e2e-spec.ts` | Chưa chạy |
-| vault | `test/vault/vault.e2e-spec.ts` | Chưa chạy |
-| insights | `test/insights/insights.e2e-spec.ts` | Chưa chạy |
-| assistant | `test/assistant/assistant.e2e-spec.ts` | Chưa chạy |
-| reports | `test/reports/reports.e2e-spec.ts` | Chưa chạy (BUG-02 sẽ fail) |
-| notifications | `test/notifications/notifications.e2e-spec.ts` | Chưa chạy |
-| risk (unit) | `test/risk/risk.rules.spec.ts` | Chưa chạy |
+| Module        | File                                             | Trạng thái                      |
+| ------------- | ------------------------------------------------ | --------------------------------- |
+| auth          | `test/auth/auth.e2e-spec.ts`                   | ✅ 14/14 PASS                     |
+| auth PIN      | `test/auth/pin.e2e-spec.ts`                    | Chưa chạy                       |
+| transactions  | `test/transactions/transactions.e2e-spec.ts`   | ✅ 15/15 PASS (BUG-01 che khuất) |
+| wallet        | `test/wallet/wallet.e2e-spec.ts`               | Chưa chạy                       |
+| transfers     | `test/transfers/transfers.e2e-spec.ts`         | Chưa chạy                       |
+| vault         | `test/vault/vault.e2e-spec.ts`                 | Chưa chạy                       |
+| insights      | `test/insights/insights.e2e-spec.ts`           | Chưa chạy                       |
+| assistant     | `test/assistant/assistant.e2e-spec.ts`         | Chưa chạy                       |
+| reports       | `test/reports/reports.e2e-spec.ts`             | Chưa chạy (BUG-02 sẽ fail)     |
+| notifications | `test/notifications/notifications.e2e-spec.ts` | Chưa chạy                       |
+| risk (unit)   | `test/risk/risk.rules.spec.ts`                 | Chưa chạy                       |
