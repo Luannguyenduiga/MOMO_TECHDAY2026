@@ -1,40 +1,31 @@
 import { useEffect, useState } from 'react';
+import { Link } from 'react-router-dom';
 import Phone, { StatusBar } from '../components/Phone.jsx';
 import BottomNav from '../components/BottomNav.jsx';
 import { getTransactions, getWallet } from '../api.js';
 import avatarProfile from '../assets/figma/avatar-profile.png';
-import avatarMark from '../assets/figma/avatar-mark.png';
-import avatarSelena from '../assets/figma/avatar-selena.png';
-import avatarPriya from '../assets/figma/avatar-priya.png';
-import avatarPeter from '../assets/figma/avatar-peter.png';
-import visa from '../assets/figma/visa.svg';
-import plus from '../assets/figma/plus.svg';
 import cardUnion from '../assets/figma/card-union.svg';
 import actionTransfer from '../assets/figma/action-transfer.svg';
-import actionVoucher from '../assets/figma/action-voucher.svg';
-import actionSend from '../assets/figma/action-send.svg';
+import actionAssistant from '../assets/figma/action-assistant.svg';
+import actionScanQr from '../assets/figma/action-scan-qr.svg';
 import actionMore from '../assets/figma/action-more.svg';
 import glyphBill from '../assets/figma/glyph-bill.svg';
-import glyphMore from '../assets/figma/glyph-more.svg';
+import actionSmartWallet from '../assets/figma/action-smart-wallet.svg';
 import amazon from '../assets/figma/amazon.svg';
 
 // `icon` is the 43px circle; `glyph` is the white-ish symbol drawn centred on top of it.
 const quickActions = [
   { label: 'Transfer', icon: actionTransfer },
   { label: 'Bill', icon: actionMore, glyph: glyphBill, glyphClass: 'h-[25px] w-[18px]' },
-  { label: 'Voucher', icon: actionVoucher },
-  { label: 'Send', icon: actionSend },
-  { label: 'More', icon: actionMore, glyph: glyphMore, glyphClass: 'size-[18px]' },
-];
-
-const contacts = [
-  { name: 'Mark Antony', avatar: avatarMark },
-  { name: 'Selena Martinis', avatar: avatarSelena },
-  { name: 'Priya Walks', avatar: avatarPriya },
-  { name: 'Peter Antony', avatar: avatarPeter },
+  { label: 'Hỏi AI', icon: actionAssistant, to: '/f/4' },
+  { label: 'Scan QR', icon: actionScanQr },
+  { label: 'Smart Wallet', icon: actionSmartWallet, to: '/explore' },
 ];
 
 const vnd = new Intl.NumberFormat('vi-VN');
+
+// Số tạm để xem trước giao diện khi chưa có số dư thật từ API. Xoá khi nối xong.
+const PLACEHOLDER_BALANCE = 8450000;
 
 function formatDate(iso) {
   return new Intl.DateTimeFormat('vi-VN', {
@@ -68,6 +59,7 @@ function useHomeData() {
 
 export default function Home() {
   const { wallet, transactions, error, loading } = useHomeData();
+  const [showBalance, setShowBalance] = useState(false);
 
   return (
     <Phone>
@@ -90,11 +82,6 @@ export default function Home() {
             alt=""
             className="absolute right-[22px] top-[26px] size-[46px] rounded-full"
           />
-          <img
-            src={plus}
-            alt=""
-            className="absolute left-4 top-[127px] size-[25px]"
-          />
         </section>
 
         {/* Balance card with pink backdrop */}
@@ -105,64 +92,93 @@ export default function Home() {
             className="absolute -right-2 top-2 h-[150px] w-[280px] rotate-[-7deg] opacity-90"
           />
           <div className="absolute inset-x-0 top-[22px] h-[155px] overflow-hidden rounded-[29px] bg-mauve shadow-[0_5px_5px_rgba(152,131,193,0.18)]">
-            <img src={visa} alt="VISA" className="absolute left-[28px] top-[34px] h-[14px]" />
-            <div className="absolute bottom-[26px] left-[24px] text-white">
-              <p className="text-[11px] font-semibold tracking-[-0.22px] text-[#fffbfb]">
-                Total balance
-              </p>
-              <p className="mt-2 text-[16px] font-semibold text-[rgba(255,251,251,0.99)]">
-                {wallet ? `${vnd.format(wallet.balance)} đ` : loading ? '...' : '—'}
-              </p>
-            </div>
-            <p className="absolute bottom-[26px] right-[24px] text-[10px] font-semibold text-white">
-              •••••• 0928
+            <p className="absolute left-[28px] top-[34px] text-[14px] font-semibold leading-[14px] text-[#fffbfb]">
+              Total balance
             </p>
+            {showBalance ? (
+              <p className="absolute bottom-[22px] right-[24px] text-[20px] font-semibold text-[rgba(255,251,251,0.99)]">
+                {`${vnd.format(wallet?.balance ?? PLACEHOLDER_BALANCE)} đ`}
+              </p>
+            ) : (
+              <p className="absolute bottom-[26px] right-[24px] text-[14px] font-normal tracking-[2px] text-[rgba(255,251,251,0.99)]">
+                ••••••••
+              </p>
+            )}
+            <button
+              type="button"
+              onClick={() => setShowBalance((v) => !v)}
+              aria-label={showBalance ? 'Ẩn số dư' : 'Hiện số dư'}
+              aria-pressed={showBalance}
+              className="absolute bottom-[20px] left-[20px] flex size-[28px] items-center justify-center rounded-full text-white"
+            >
+              {showBalance ? (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
+                  <circle cx="12" cy="12" r="3" />
+                </svg>
+              ) : (
+                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                  <path d="M2 9.5q10 7.5 20 0" />
+                  <path d="M6 12.5l-1.5 2.2M12 14.5v2.6M18 12.5l1.5 2.2" />
+                </svg>
+              )}
+            </button>
           </div>
         </section>
 
         {/* Quick actions */}
         <section className="mx-[19px] mt-6 flex justify-between">
-          {quickActions.map((action) => (
-            <div key={action.label} className="flex w-[52px] flex-col items-center gap-1.5">
-              <div className="relative size-[43px]">
-                <img src={action.icon} alt="" className="size-[43px]" />
-                {action.glyph && (
-                  <img
-                    src={action.glyph}
-                    alt=""
-                    className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ${action.glyphClass}`}
-                  />
-                )}
+          {quickActions.map((action) => {
+            const content = (
+              <>
+                <div className="relative size-[43px]">
+                  <img src={action.icon} alt="" className="size-[43px]" />
+                  {action.glyph && (
+                    <img
+                      src={action.glyph}
+                      alt=""
+                      className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ${action.glyphClass}`}
+                    />
+                  )}
+                </div>
+                <span className="whitespace-nowrap text-[10px] text-[#454545]">{action.label}</span>
+              </>
+            );
+            const className = 'flex w-[64px] flex-col items-center gap-1.5';
+            return action.to ? (
+              <Link key={action.label} to={action.to} className={className}>
+                {content}
+              </Link>
+            ) : (
+              <div key={action.label} className={className}>
+                {content}
               </div>
-              <span className="text-[10px] text-[#454545]">{action.label}</span>
-            </div>
-          ))}
+            );
+          })}
         </section>
 
-        {/* Send money */}
+        {/* Tổng kết tuần này (F2) */}
         <section className="mt-6 px-[19px]">
           <div className="flex items-center justify-between">
             <h2 className="text-[21px] font-semibold tracking-[-0.42px] text-[rgba(51,51,51,0.94)]">
-              Send money
+              Tổng kết tuần này
             </h2>
-            <a href="#" className="text-[11px] font-semibold text-mauve">
+            <Link to="/f/2" className="text-[11px] font-semibold text-mauve">
               See all
-            </a>
+            </Link>
           </div>
-          <div className="mt-3 flex justify-between">
-            {contacts.map((c) => (
-              <div
-                key={c.name}
-                className="flex h-[118px] w-[81px] flex-col items-center rounded-[15px] bg-[rgba(218,218,218,0.61)] pt-[17px]"
-              >
-                <img src={c.avatar} alt="" className="size-[46px] rounded-full" />
-                <p className="mt-2 w-[70px] truncate text-center text-[10px] font-bold text-[#454545]">
-                  {c.name}
-                </p>
-                <p className="mt-1 text-[12px] font-bold text-mauve">$69.55</p>
-              </div>
-            ))}
-          </div>
+          <Link
+            to="/f/2"
+            className="mt-3 flex flex-col gap-1 rounded-2xl bg-lav p-4"
+          >
+            {/* Dữ liệu mẫu, chưa lấy từ API */}
+            <p className="text-[14px] font-semibold text-ink">
+              Bạn đã chi 2.140.000 đ, ít hơn tuần trước 320.000 đ (13%).
+            </p>
+            <p className="text-[12px] text-muted">
+              Khoản giảm chủ yếu đến từ ăn ngoài.
+            </p>
+          </Link>
         </section>
 
         {/* Transactions */}

@@ -4,6 +4,6 @@
 
 @layer base {
   body {
-    @apply font-lato text-ink antialiased;
+    @apply font-app text-ink antialiased;
   }
 }

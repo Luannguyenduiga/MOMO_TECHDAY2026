@@ -19,7 +19,7 @@ export default {
         'amber-ink': '#8c6428',
       },
       fontFamily: {
-        lato: ['Lato', 'sans-serif'],
+        app: ['"Be Vietnam Pro"', 'sans-serif'],
       },
       borderRadius: {
         phone: '25px',

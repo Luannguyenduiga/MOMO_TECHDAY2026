@@ -1,10 +1,11 @@
 const BASE = import.meta.env.VITE_API_URL ?? 'http://localhost:3001/api';
 
 export async function api(path, { token, headers, ...opts } = {}) {
+  const isForm = opts.body instanceof FormData; // multipart: để trình duyệt tự đặt Content-Type
   const res = await fetch(`${BASE}${path}`, {
     ...opts,
     headers: {
-      'Content-Type': 'application/json',
+      ...(isForm ? {} : { 'Content-Type': 'application/json' }),
       ...(token ? { Authorization: `Bearer ${token}` } : {}),
       ...headers,
     },
@@ -39,3 +40,7 @@ export async function authed(path, opts) {
 export const getWallet = () => authed('/wallet');
 export const getTransactions = (month) =>
   authed(`/transactions${month ? `?month=${month}` : ''}`);
+
+// FormData gồm: image (File), kind (invitation | payment_page | transaction_history)
+export const uploadQuickCheck = (form) =>
+  authed('/quick-check', { method: 'POST', body: form });

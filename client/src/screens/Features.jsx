@@ -1,3 +1,4 @@
+import { Link } from 'react-router-dom';
 import FeatureScreen from '../components/FeatureScreen.jsx';
 
 // ---- Small building blocks shared by the feature screens --------------------
@@ -85,20 +86,25 @@ export function F1Ledger() {
       <div className="rounded-2xl bg-brand p-4 text-white">
         <div className="flex items-center justify-between text-[11px] font-semibold">
           <span>THÁNG 06 / 2026</span>
-          <span>⌄</span>
         </div>
         <p className="mt-1 text-[29px] font-bold">8.450.000 đ</p>
         <p className="mt-1 text-[12px] text-lav">↓ 12% so với tháng trước · Đã đồng bộ</p>
       </div>
 
-      <div className="flex gap-2.5">
-        <div className="flex-1 rounded-xl bg-lav p-3.5 text-center text-[14px] font-bold text-brand">
-          + Ảnh hóa đơn
-        </div>
-        <div className="flex-1 rounded-xl bg-lav p-3.5 text-center text-[14px] font-bold text-brand">
-          ↑ File sao kê
-        </div>
-      </div>
+      <Link
+        to="/f/11"
+        className="flex items-center gap-3 rounded-xl bg-lav p-3.5 text-left text-[14px] font-bold text-brand"
+      >
+        {/* Kính lúp soi tờ giấy */}
+        <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true" className="shrink-0">
+          <path d="M5 2.5h9l4 4v8" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
+          <path d="M5 2.5v15.5" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M8 9.5h5M8 12.5h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
+          <circle cx="17.5" cy="16.5" r="4.2" stroke="currentColor" strokeWidth="1.6" />
+          <path d="M20.5 19.5l3.2 3.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
+        </svg>
+        <span>Soi hóa đơn / sao kê</span>
+      </Link>
 
       <Segmented items={['Tất cả', 'Chờ duyệt · 2', 'Theo nhóm']} />
 
@@ -171,7 +177,9 @@ export function F2Summary() {
         <p className="text-[13px] text-muted">Chủ yếu từ đơn WinMart ngày 05/06.</p>
       </Card>
 
-      <Button>Hỏi AI về tổng kết này</Button>
+      <Link to="/f/4" className="block">
+        <Button>Hỏi AI về tổng kết này</Button>
+      </Link>
     </FeatureScreen>
   );
 }
@@ -180,9 +188,9 @@ export function F2Summary() {
 
 export function F3Budget() {
   const groups = [
-    { name: 'Ăn uống', used: '2,1 / 3 triệu', value: 70, color: 'bg-mauve' },
-    { name: 'Mua sắm', used: '1,8 / 2 triệu', value: 90, color: 'bg-[#c17184]' },
-    { name: 'Đi lại', used: '0,65 / 1 triệu', value: 65, color: 'bg-mauve' },
+    { name: 'Ăn uống', used: '2.100.000 / 3.000.000', value: 70, color: 'bg-mauve' },
+    { name: 'Mua sắm', used: '1.800.000 / 2.000.000', value: 90, color: 'bg-[#c17184]' },
+    { name: 'Đi lại', used: '650.000 / 1.000.000', value: 65, color: 'bg-mauve' },
   ];
   return (
     <FeatureScreen title="Ngân sách & mục tiêu" subtitle="Từng bước đến điều bạn muốn." active="chart">
@@ -191,7 +199,7 @@ export function F3Budget() {
           <span>NGÂN SÁCH THÁNG 06</span>
           <span className="font-bold">Chỉnh sửa</span>
         </div>
-        <p className="text-[26px] font-bold">8,45 / 12 triệu đ</p>
+        <p className="whitespace-nowrap text-[18px] font-bold">8.450.000 / 12.000.000 đ</p>
         <p className="text-[12px]">Còn 3.550.000 đ cho 23 ngày tới</p>
       </div>
 
@@ -218,7 +226,7 @@ export function F3Budget() {
         </div>
         <p className="text-[13px] font-bold text-brand">6.000.000 / 10.000.000 đ</p>
         <Progress value={60} />
-        <p className="text-[11px] text-muted">Góp thêm 1 triệu/tháng để đạt vào tháng 10.</p>
+        <p className="text-[11px] text-muted">Góp thêm 1.000.000 đ/tháng để đạt vào tháng 10.</p>
       </Card>
 
       <Card tone="soft" className="gap-2 p-3.5">
@@ -241,30 +249,30 @@ export function F3Budget() {
 
 export function F4Assistant() {
   return (
-    <FeatureScreen title="Hỏi trợ lý" subtitle="Bubbles AI · Dựa trên dữ liệu của bạn" active="home">
+    <FeatureScreen title="Hỏi trợ lý" subtitle="KHOANDA · Dựa trên dữ liệu của bạn" active="home">
       <div className="flex flex-1 flex-col gap-2.5">
         <Card tone="lav" className="text-[12px] text-brand">
           ✧ Tôi có thể giúp bạn hiểu chi tiêu, lập kế hoạch và nhận diện dấu hiệu rủi ro.
         </Card>
         <div className="rounded-2xl bg-brand p-3.5 text-[15px] font-semibold text-white">
-          Tháng này tôi có thể tiết kiệm thêm 1 triệu không?
+          Tháng này tôi có thể tiết kiệm thêm 1.000.000 đ không?
         </div>
 
         <div className="flex flex-col gap-2.5 rounded-2xl bg-lav p-4">
           <div className="flex items-center justify-between text-[12px] font-semibold text-brand">
-            <span>✧ Bubbles AI</span>
+            <span>✧ KHOANDA</span>
             <span className="font-bold text-ink">Vừa xong</span>
           </div>
           <p className="text-[19px] font-bold text-ink">Có thể, nếu bạn điều chỉnh một chút.</p>
           <p className="text-[14px] text-ink">
-            Với thu nhập 18 triệu và ngân sách 12 triệu, bạn đang dự kiến dư 6 triệu trong tháng này.
+            Với thu nhập 18.000.000 đ và ngân sách 12.000.000 đ, bạn đang dự kiến dư 6.000.000 đ trong tháng này.
           </p>
           <div className="flex flex-col gap-2 rounded-2xl bg-white p-3 text-[13px] font-semibold text-ink">
             <p>01 &nbsp;Giảm ăn ngoài 500.000 đ</p>
             <p>02 &nbsp;Hoãn mua sắm 500.000 đ</p>
           </div>
           <p className="text-[14px] text-ink">
-            Bạn muốn tôi tạo mục tiêu tiết kiệm thêm 1 triệu cho tháng này không?
+            Bạn muốn tôi tạo mục tiêu tiết kiệm thêm 1.000.000 đ cho tháng này không?
           </p>
           <p className="text-[10px] text-muted">Nguồn: Giao dịch & ngân sách tháng 06</p>
         </div>
@@ -274,7 +282,7 @@ export function F4Assistant() {
           Tôi chi nhiều nhất ở đâu?
         </div>
         <div className="flex items-center justify-between rounded-2xl bg-soft p-[13px] text-[13px] font-semibold text-muted">
-          <span>Hỏi Bubbles điều bạn muốn…</span>
+          <span>Hỏi KHOANDA điều bạn muốn…</span>
           <span className="font-bold">↑</span>
         </div>
         <p className="text-[10px] text-muted">AI có thể nhầm. Hãy kiểm tra trước khi quyết định.</p>
@@ -318,7 +326,7 @@ export function F5PreTransfer() {
       </div>
 
       <div className="rounded-2xl bg-lav p-3 text-[12px] text-brand">
-        ↗ Từ QR hoặc link thanh toán, Bubbles tự điền thông tin để bạn kiểm tra lại.
+        ↗ Từ QR hoặc link thanh toán, KHOANDA tự điền thông tin để bạn kiểm tra lại.
       </div>
 
       <Button>Kiểm tra giao dịch</Button>
@@ -333,7 +341,7 @@ export function F5PreTransfer() {
 
 export function F6Anomaly() {
   const reasons = [
-    ['01  Số tiền lớn hơn 8,3 lần', 'Trung vị các khoản chuyển của bạn là 1,2 triệu.'],
+    ['01  Số tiền lớn hơn 8,3 lần', 'Trung vị các khoản chuyển của bạn là 1.200.000 đ.'],
     ['02  Người nhận hoàn toàn mới', 'Bạn chưa giao dịch với tài khoản này.'],
     ['03  Shop chưa được xác minh', 'Tên người nhận không trùng tên shop MayHome.'],
   ];
@@ -470,7 +478,7 @@ export function F8ScamSupport() {
 
       <Button>Tạo hồ sơ báo cáo</Button>
       <p className="text-[10px] text-muted">
-        Bubbles không thể cam kết thu hồi tiền. Thông tin cá nhân không được công khai.
+        KHOANDA không thể cam kết thu hồi tiền. Thông tin cá nhân không được công khai.
       </p>
     </FeatureScreen>
   );
@@ -533,7 +541,7 @@ export function F10Vault() {
       <div className="flex flex-col gap-1.5 rounded-2xl bg-brand p-[18px] text-white">
         <p className="text-[10px] font-bold text-[#e8dff4]">SỐ DƯ KÉT</p>
         <p className="text-[30px] font-bold">6.000.000 đ</p>
-        <p className="text-[12px]">Tiết kiệm 6 triệu · Khoản đang chờ 0 đ</p>
+        <p className="text-[12px]">Tiết kiệm 6.000.000 đ · Khoản đang chờ 0 đ</p>
       </div>
 
       <div className="flex gap-2.5">

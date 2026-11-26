@@ -2,7 +2,7 @@
 export default function Phone({ children }) {
   return (
     <div className="flex min-h-screen items-start justify-center bg-neutral-200 sm:py-8">
-      <div className="relative flex h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-white font-lato sm:h-[844px] sm:rounded-phone sm:shadow-xl">
+      <div className="relative flex h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-white font-app sm:h-[844px] sm:rounded-phone sm:shadow-xl">
         {children}
       </div>
     </div>

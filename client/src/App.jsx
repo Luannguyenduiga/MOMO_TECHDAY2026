@@ -13,6 +13,7 @@ import {
   F9DemoMode,
   F10Vault,
 } from './screens/Features.jsx';
+import UploadStatement from './screens/UploadStatement.jsx';
 
 const features = [
   F1Ledger,
@@ -25,6 +26,7 @@ const features = [
   F8ScamSupport,
   F9DemoMode,
   F10Vault,
+  UploadStatement, // /f/11
 ];
 
 export default function App() {

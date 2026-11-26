@@ -10,9 +10,9 @@ export default defineConfig({
       registerType: 'autoUpdate',
       includeAssets: ['favicon.svg', 'icons.svg'],
       manifest: {
-        name: 'MOMO TechDay 2026',
-        short_name: 'MOMO TechDay',
-        description: 'MOMO TechDay 2026',
+        name: 'KHOANDA',
+        short_name: 'KHOANDA',
+        description: 'KHOANDA',
         theme_color: '#ffffff',
         background_color: '#ffffff',
         display: 'standalone',
