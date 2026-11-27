@@ -1,5 +1,5 @@
 import { INestApplication, ValidationPipe } from '@nestjs/common';
-import { Test } from '@nestjs/testing';
+import { Test, type TestingModuleBuilder } from '@nestjs/testing';
 import supertest from 'supertest';
 import { AiClientService } from '../../src/ai-client/ai-client.service';
 import { AppModule } from '../../src/app.module';
@@ -56,12 +56,16 @@ export type TestCtx = {
   auth: (token: string) => { Authorization: string };
 };
 
-export async function createTestApp(): Promise<TestCtx> {
+/** `override`: thay thêm provider khác (vd. LinkInspector giả để không ra internet). */
+export async function createTestApp(
+  override: (b: TestingModuleBuilder) => TestingModuleBuilder = (b) => b,
+): Promise<TestCtx> {
   const ai = new FakeAi();
-  const module = await Test.createTestingModule({ imports: [AppModule] })
-    .overrideProvider(AiClientService)
-    .useValue(recording(ai))
-    .compile();
+  const module = await override(
+    Test.createTestingModule({ imports: [AppModule] })
+      .overrideProvider(AiClientService)
+      .useValue(recording(ai)),
+  ).compile();
 
   const app = module.createNestApplication();
   app.setGlobalPrefix('api');

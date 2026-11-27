@@ -31,7 +31,8 @@ SCHEMAS = {
     "payment_page": PaymentPageExtract,
     "transaction_history": TransactionHistoryExtract,
 }
-MAX_TOKENS = {"invitation": 400, "payment_page": 400, "transaction_history": 2000}
+# invitation / payment_page có thêm `text` (chữ đọc được trong ảnh, ≤ 1500 ký tự) nên cần nhiều token hơn
+MAX_TOKENS = {"invitation": 900, "payment_page": 900, "transaction_history": 2000}
 
 
 def domain_of(url: str | None) -> str | None:

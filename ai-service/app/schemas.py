@@ -180,12 +180,45 @@ def _loose_list(v):
     return [str(x) for x in v if x] if isinstance(v, list) else []
 
 
+def _image_text(v):
+    # Chữ model đọc được trong ảnh (model làm OCR): gọn khoảng trắng, tối đa 1500 ký tự
+    if not isinstance(v, str) or not v.strip():
+        return None
+    v = " ".join(v.split())
+    return v[:1500]
+
+
+def _links(v):
+    # Link / tên miền nhìn thấy trong ảnh; backend tự chuẩn hoá và chấm bằng luật
+    if not isinstance(v, list):
+        return []
+    out = []
+    for x in v:
+        if isinstance(x, str) and x.strip() and len(x) <= 300 and x.strip() not in out:
+            out.append(x.strip())
+    return out[:5]
+
+
+ImageText = Annotated[str | None, BeforeValidator(_image_text)]
+Links = Annotated[list[str], BeforeValidator(_links)]
+
+
 class InvitationExtract(_Model):
     kind: Literal["invitation"] = "invitation"
     merchantName: str | None = None
     amount: LooseAmount = None
     recipient: str | None = None
     claims: Annotated[list[str], BeforeValidator(_loose_list)] = Field(default_factory=list)
+    text: ImageText = None
+    links: Links = Field(default_factory=list)
+
+
+def _short_text(v):
+    # Một câu mô tả: cắt bớt nếu model viết dài, bỏ chuỗi rỗng
+    if not isinstance(v, str) or not v.strip():
+        return None
+    v = " ".join(v.split())
+    return v if len(v) <= 300 else v[:297].rstrip() + "..."
 
 
 class PaymentPageExtract(_Model):
@@ -195,6 +228,10 @@ class PaymentPageExtract(_Model):
     amount: LooseAmount = None
     recipient: str | None = None
     redFlags: Annotated[list[str], BeforeValidator(_loose_list)] = Field(default_factory=list)
+    # Trang này là gì, của ai (dùng cho /link-check: "link trỏ tới đâu")
+    summary: Annotated[str | None, BeforeValidator(_short_text)] = None
+    text: ImageText = None
+    links: Links = Field(default_factory=list)
 
 
 class ExtractedTransaction(_Model):

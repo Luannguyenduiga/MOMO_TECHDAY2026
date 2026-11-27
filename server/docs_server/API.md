@@ -228,6 +228,72 @@ Phản hồi: `RiskResult` kèm phần AI đọc được:
 }
 ```
 
+**Chỉ gửi ảnh (không có `ocrText`):** AI đọc luôn chữ trong ảnh. `extracted` (loại `invitation`, `payment_page`) có thêm `text` (chữ đọc được trong ảnh, ≤ 1500 ký tự) và `links[]` (link / tên miền nhìn thấy, kể cả bị ngắt dòng). Backend chấm luật nội dung và tách link trên cả phần này.
+
+**`ACCOUNT_ALERT` (+35):** nội dung báo tài khoản / thẻ có vấn đề (bị khoá, tiêu dùng ở nước ngoài, giao dịch lạ, cần huỷ thanh toán, xác thực / cập nhật thông tin...) **và** có link. Ngân hàng, cơ quan nhà nước không gửi link qua tin nhắn. Thông báo biến động số dư bình thường không tính.
+
+**Link trong chữ (`text`, `ocrText`, chữ AI đọc trong ảnh):** backend tự tách tối đa 3 link (kể cả viết thiếu `https://`, hoặc che kiểu `hxxp://`, `abc[.]com`) và chấm bằng luật link **không mở trang** (không gửi request nào tới link): tên miền nhái, rút gọn, IP, `xn--`, đuôi `.apk`, `http://`. Dấu hiệu của link được cộng vào điểm của cả nội dung. Phản hồi có thêm:
+
+```json
+"links": [
+  { "url": "https://bit.ly/qua-tri-an", "host": "bit.ly", "reasons": [{ "code": "LINK_SHORTENER", "message": "...", "evidence": "..." }] }
+]
+```
+
+FE hiện mỗi link kèm nút **"Kiểm tra link"** → `POST /link-check` để biết link trỏ tới đâu. Link trùng với `url` người dùng dán thì không lặp lại trong `links`.
+
+### Kiểm tra link: `POST /link-check`
+
+Chỉ gọi khi người dùng **tự bấm "Kiểm tra link"**: server mở link lừa đảo có thể báo cho kẻ gian biết nạn nhân đã bấm, nên `transfers/check` không tự mở link (chỉ chấm tên miền bằng luật).
+
+Gửi `{ "url": "https://bit.ly/qua-tri-an" }` (thiếu `https://` thì tự thêm). Thường mất 1–3 giây.
+
+Backend lần theo link, **không chạy JavaScript, không tải file**:
+- Đi theo chuyển hướng 3xx, `<meta http-equiv="refresh">` và `location.href = "..."` đơn giản, tối đa 5 bước.
+- Chống SSRF ở **từng bước**: chỉ http/https, cổng 80/443, tên miền phải trỏ ra IP công khai.
+- File APK nhận diện qua header / đuôi `.apk`, không đọc nội dung.
+- Trang cuối: lấy tiêu đề, chữ, có ô mật khẩu / OTP / số thẻ không. Có chữ thì gửi AI (`/v1/extract`, `payment_page`) để mô tả trang là gì, tự nhận là của ai.
+
+Luật thêm cho link (mức rủi ro vẫn do luật quyết định, AI chỉ mô tả và giải thích):
+
+| Mã | Điểm | Khi nào |
+|---|---|---|
+| `SUSPICIOUS_LINK` | 55 | Một tên miền trên đường đi nằm trong danh sách nhái / có thương hiệu + từ dụ dỗ |
+| `LINK_APK` | 55 | Link tải file APK |
+| `BRAND_IMPERSONATION` | 45 | Tiêu đề trang, hoặc chính tên miền (vd. `vneid-capnhat.top`), mang tên thương hiệu (Vietcombank, MoMo, VNeID…) nhưng không phải tên miền chính chủ. Dùng được cả khi không mở trang |
+| `LINK_ASKS_SECRET` | 35 | Trang đòi mật khẩu / OTP / số thẻ trên tên miền không phải chính chủ |
+| `LINK_IP_HOST` | 30 | Dùng địa chỉ IP thay tên miền |
+| `LINK_PUNYCODE` | 30 | Tên miền `xn--` (ký tự dễ nhìn nhầm) |
+| `LINK_REDIRECT_OTHER_DOMAIN` | 15 | Tên miền gốc cuối khác tên miền gốc ban đầu (`m.shopee.vn` → `shopee.vn` không tính) |
+| `LINK_SHORTENER` | 15 | Đi qua dịch vụ rút gọn (bit.ly, tinyurl…) |
+| `LINK_NO_HTTPS` | 10 | Trang cuối dùng `http://` |
+
+Chữ của trang và phần AI đọc được cũng chấm thêm bằng luật nội dung của `/quick-check` (lợi nhuận cao, nhiệm vụ, đặt cọc, tài khoản bị báo cáo).
+
+```json
+{
+  "url": "https://bit.ly/qua-tri-an",
+  "finalUrl": "https://vcb-xacthuc.top/login",
+  "host": "vcb-xacthuc.top",
+  "ips": ["203.0.113.7"],
+  "hops": [
+    { "url": "https://bit.ly/qua-tri-an", "status": 301, "via": "http" },
+    { "url": "https://vcb-xacthuc.top/login", "status": 200, "via": "http" }
+  ],
+  "reachable": true, "status": 200, "isApk": false,
+  "title": "Đăng nhập Vietcombank",
+  "summary": "Trang đăng nhập tự nhận là Vietcombank, yêu cầu nhập mật khẩu và OTP.",
+  "extracted": { "kind": "payment_page", "merchantName": "Vietcombank", "redFlags": ["Đòi nhập OTP"] },
+  "riskScore": 100, "level": "high",
+  "reasons": [{ "code": "BRAND_IMPERSONATION", "message": "...", "evidence": "..." }],
+  "explanation": "...", "aiUsed": true
+}
+```
+
+- Không mở được link: `reachable: false`, `error` là một trong `timeout`, `dns`, `fetch_failed`, `private_address`, `port`, `protocol`, `too_many_redirects`.
+- `summary` là `null` khi không có chữ để đọc (APK, không mở được) hoặc AI lỗi.
+- Giới hạn chung nhóm gọi AI: 30 lần/phút mỗi IP.
+
 ## 7. Trợ lý và tổng kết (F2, F4)
 
 | Method | Endpoint                            | Mô tả                                                                                              |
