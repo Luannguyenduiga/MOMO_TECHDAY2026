@@ -113,6 +113,30 @@ def test_classify_coerces_unknown_category_and_fills_missing_ids():
     assert results[2] == {"id": "c", "category": "other", "confidence": 0.0}
 
 
+def _client_with_local(primary_outputs, local_outputs):
+    primary, local = FakeChat(primary_outputs), FakeChat(local_outputs)
+    llm = make_llm(primary, fallback=local, embedder=FakeEmbedder(RuntimeError("no network")))
+    app = create_app(settings=make_settings(), llm=llm, rag=ScamIndex(SCAMS))
+    return TestClient(app), local
+
+
+def test_classify_falls_back_to_local_model_when_gemini_down():
+    out = {"results": [{"id": "a", "category": "food", "confidence": 0.9}]}
+    c, local = _client_with_local([RuntimeError("429")], [j(out)])
+    body = {"transactions": [{"id": "a", "counterparty": "GRABFOOD", "note": "", "amount": 85000}]}
+    res = c.post("/v1/classify", json=body, headers=H)
+    assert res.status_code == 200
+    assert res.json()["results"][0]["category"] == "food"
+    assert len(local.calls) == 1
+
+
+def test_other_endpoints_never_use_local_model():
+    c, local = _client_with_local([RuntimeError("429")], [j({"summary": "x"})])
+    res = c.post("/v1/summarize-month", json={"stats": STATS}, headers=H)
+    assert res.status_code == 502
+    assert local.calls == []
+
+
 def test_classify_rejects_more_than_50():
     c, _ = _client([])
     body = {"transactions": [{"id": str(i), "counterparty": "x", "note": "", "amount": 1} for i in range(51)]}
@@ -173,6 +197,18 @@ def test_chat_scam_question_appends_source_from_rag():
     assert res.status_code == 200
     assert res.json()["reply"].endswith("(Nguồn: Bộ Công an)")
     assert "scam_task" in fake.calls[0]["messages"][1]["content"]
+
+
+def test_chat_sends_category_names_in_vietnamese():
+    c, fake = _client([j({"reply": "Bạn chi nhiều nhất cho mua sắm.", "usedScamIds": []})])
+    ctx = {"thisMonth": {"byCategory": [{"category": "shopping", "amount": 4200000}]},
+           "recentTransactions": [{"category": "food", "note": "food court"}]}
+    res = c.post("/v1/chat", json={"message": "Chi nhiều nhất vào đâu?", "history": [], "context": ctx}, headers=H)
+    assert res.status_code == 200
+    data = fake.calls[0]["messages"][1]["content"]
+    assert '"category":"mua sắm"' in data and '"category":"ăn uống"' in data
+    assert '"shopping"' not in data
+    assert "food court" in data  # chỉ đổi trường category, không đụng nội dung khác
 
 
 def test_chat_ignores_unknown_scam_ids_and_keeps_last_6_turns():

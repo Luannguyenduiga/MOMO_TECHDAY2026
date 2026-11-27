@@ -1,6 +1,7 @@
 import { ConfigService } from '@nestjs/config';
 import {
   AiClientService,
+  AI_CLASSIFY_TIMEOUT_MS,
   AI_TIMEOUT_MS,
 } from '../../src/ai-client/ai-client.service';
 import { fallbackExplanation } from '../../src/ai-client/fallback';
@@ -49,6 +50,19 @@ describe('AiClientService', () => {
     );
     expect(init.signal).toBeDefined();
     expect(AI_TIMEOUT_MS).toBe(4000);
+  });
+
+  it('classify chờ AI_CLASSIFY_TIMEOUT_MS (15 s), endpoint khác vẫn 4 giây', async () => {
+    mockFetch(() => json({ results: [], explanation: 'x' }));
+    const timeout = jest.spyOn(AbortSignal, 'timeout');
+    const ai = service();
+    await ai.classify('u1', { transactions: [] } as any);
+    await ai.explainRisk('u1', INPUT);
+    expect(timeout.mock.calls.map((c) => c[0])).toEqual([
+      AI_CLASSIFY_TIMEOUT_MS,
+      AI_TIMEOUT_MS,
+    ]);
+    expect(AI_CLASSIFY_TIMEOUT_MS).toBe(15_000);
   });
 
   it('chưa cấu hình AI_SERVICE_URL → null, không gọi mạng', async () => {

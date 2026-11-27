@@ -24,11 +24,20 @@ class Settings(BaseSettings):
     ai_base_url: str = os.getenv("AI_BASE_URL") or "https://generativelanguage.googleapis.com/v1beta/openai/"
     ai_model_text: str = os.getenv("AI_MODEL_TEXT") or "gemini-3.5-flash-lite"
     ai_model_vision: str = os.getenv("AI_MODEL_VISION") or "gemini-3.5-flash-lite"
+    ai_api_key1: str = os.getenv("AI_API_KEY1") or ""
+    ai_base_url1: str = os.getenv("AI_BASE_URL1") or "https://generativelanguage.googleapis.com/v1beta/openai/"
+    ai_model_text1: str = os.getenv("AI_MODEL_TEXT1") or "gemini-3.5-flash-lite"
+    ai_model_vision1: str = os.getenv("AI_MODEL_VISION1") or "gemini-3.5-flash-lite"
     # Gemini 3.x "suy nghĩ" trước khi trả lời; "minimal" giữ độ trễ ~1 giây. Để trống thì không gửi.
     ai_reasoning_effort: str = os.getenv("AI_REASONING_EFFORT") or "minimal"
     # Backend cắt ở 4 giây. Mỗi lời gọi model tối đa 3 giây, cả request tối đa 3,6 giây.
     llm_call_timeout_seconds: float = 3.0
     request_budget_seconds: float = 3.6
+    # Có key thứ hai (AI_API_KEY1) thì key chính chờ tối đa ngần này, để key sau còn ~1,6 giây.
+    primary_call_timeout_seconds: float = 2.0
+    # Ollama (chỉ classify) có thời gian riêng: khoanda-classify lô ≤ 5 giao dịch mất vài giây.
+    # Backend phải chờ classify lâu hơn tổng này thì Ollama mới có tác dụng.
+    local_call_timeout_seconds: float = 10.0
     # Còn ít hơn ngần này thì không thử thêm lần nào nữa.
     min_attempt_seconds: float = 0.5
 

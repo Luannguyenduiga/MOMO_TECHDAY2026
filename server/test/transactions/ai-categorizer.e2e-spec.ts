@@ -1,5 +1,8 @@
 import { matchRule } from '../../src/common/categorize';
-import { AiCategorizerService } from '../../src/transactions/ai-categorizer.service';
+import {
+  AI_BATCH_SIZE,
+  AiCategorizerService,
+} from '../../src/transactions/ai-categorizer.service';
 import { createTestApp, type TestCtx } from '../helpers/test-app';
 
 type ClassifyArg = {
@@ -74,7 +77,7 @@ describe('AI phân loại lại giao dịch (e2e)', () => {
       expect(t.categorySource).toBe('rule');
   });
 
-  it('gom cặp (người nhận, nội dung) trùng, lô ≤ 10, id ngắn "1".."n"', async () => {
+  it('gom cặp (người nhận, nội dung) trùng, lô ≤ AI_BATCH_SIZE (5), id ngắn "1".."n"', async () => {
     ctx.ai.classify = answerAll('food');
     const { userId } = await ctx.demo();
     await categorizer.idle();
@@ -82,7 +85,7 @@ describe('AI phân loại lại giao dịch (e2e)', () => {
     const calls = classifyCalls();
     expect(calls.length).toBeGreaterThan(0);
     for (const c of calls) {
-      expect(c.transactions.length).toBeLessThanOrEqual(10);
+      expect(c.transactions.length).toBeLessThanOrEqual(AI_BATCH_SIZE);
       expect(c.transactions.map((t) => t.id)).toEqual(
         c.transactions.map((_, i) => String(i + 1)),
       );

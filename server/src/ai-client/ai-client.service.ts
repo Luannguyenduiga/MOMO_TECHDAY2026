@@ -15,12 +15,14 @@ import {
 
 /** Backend cắt mọi lời gọi AI ở 4 giây (docs_server/API.md). */
 export const AI_TIMEOUT_MS = 4000;
+/** classify chạy nền, không chặn người dùng: chờ đủ cho Gemini (3,6 s) + Ollama (10 s) bên AI service. */
+export const AI_CLASSIFY_TIMEOUT_MS = 15_000;
 const CACHE_TTL_MS = 10 * 60_000;
 
 /**
  * Gọi AI service nội bộ. Mọi lỗi (chưa cấu hình, mất kết nối, quá 4 giây, HTTP lỗi,
  * JSON sai dạng) đều trả `null`: bên gọi dùng nội dung dự phòng và đặt `aiUsed: false`.
- * Không retry, để không vượt quá 4 giây.
+ * Không retry, để không vượt quá 4 giây (riêng classify chạy nền: AI_CLASSIFY_TIMEOUT_MS).
  */
 @Injectable()
 export class AiClientService {
@@ -67,10 +69,16 @@ export class AiClientService {
     userId: string,
     input: ClassifyInput,
   ): Promise<ClassifyOutput | null> {
-    return this.cached(userId, '/v1/classify', input, (r) => {
-      const o = r as Partial<ClassifyOutput>;
-      return Array.isArray(o?.results) ? (o as ClassifyOutput) : null;
-    });
+    return this.cached(
+      userId,
+      '/v1/classify',
+      input,
+      (r) => {
+        const o = r as Partial<ClassifyOutput>;
+        return Array.isArray(o?.results) ? (o as ClassifyOutput) : null;
+      },
+      AI_CLASSIFY_TIMEOUT_MS,
+    );
   }
 
   /** Khoá cache gồm cả số liệu: số liệu đổi thì không dùng lại bản tổng kết cũ. */
@@ -97,12 +105,13 @@ export class AiClientService {
     path: string,
     body: unknown,
     parse: (raw: unknown) => T | null,
+    timeoutMs = AI_TIMEOUT_MS,
   ): Promise<T | null> {
     const key = cacheKey(userId, path, body);
     const hit = this.cache.get(key) as T | undefined;
     if (hit !== undefined) return hit;
 
-    const raw = await this.post(path, body);
+    const raw = await this.post(path, body, timeoutMs);
     const value = raw === null ? null : parse(raw);
     if (value !== null) this.cache.set(key, value);
     else if (raw !== null) this.logger.warn(`AI ${path}: sai định dạng`);
@@ -110,7 +119,11 @@ export class AiClientService {
   }
 
   /** Gửi POST, trả JSON hoặc null. Chỉ log tên lỗi, không log nội dung gửi đi. */
-  protected async post(path: string, body: unknown): Promise<unknown> {
+  protected async post(
+    path: string,
+    body: unknown,
+    timeoutMs = AI_TIMEOUT_MS,
+  ): Promise<unknown> {
     if (!this.enabled) return null;
     try {
       const res = await fetch(`${this.baseUrl}${path}`, {
@@ -120,7 +133,7 @@ export class AiClientService {
           'X-Internal-Key': this.key,
         },
         body: JSON.stringify(body),
-        signal: AbortSignal.timeout(AI_TIMEOUT_MS),
+        signal: AbortSignal.timeout(timeoutMs),
       });
       if (!res.ok) {
         this.logger.warn(`AI ${path}: HTTP ${res.status}`);

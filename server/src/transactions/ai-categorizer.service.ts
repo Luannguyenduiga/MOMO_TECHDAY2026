@@ -5,8 +5,8 @@ import { matchRule, normalizeText } from '../common/categorize';
 import { TtlCache } from '../common/ttl-cache';
 import { PrismaService } from '../prisma/prisma.service';
 
-/** Số giao dịch mỗi lần gọi AI: lô nhỏ để vừa giới hạn 4 giây (Gemini lô 10 ≈ 1,3 s, p95 1,9 s). */
-export const AI_BATCH_SIZE = 10;
+/** Số giao dịch mỗi lần gọi AI. Lô 5 vừa với khoanda-classify (Ollama, chỉ nhận lô ≤ 5) khi Gemini lỗi. */
+export const AI_BATCH_SIZE = 5;
 /** Kết quả theo (người nhận, nội dung) dùng chung cho mọi người dùng trong ngần này. */
 const CACHE_TTL_MS = 24 * 3600_000;
 const CATEGORIES = new Set<string>(Object.values(Category));

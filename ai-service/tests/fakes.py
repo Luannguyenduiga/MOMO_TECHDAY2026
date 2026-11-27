@@ -15,6 +15,7 @@ def make_settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "ai_internal_key": TEST_KEY,
         "ai_api_key": "fake",
+        "ai_api_key1": "",  # config.py nạp .env bằng load_dotenv: không để key thật lọt vào test
         "fallback_ai_base_url": "",
         "fallback_ai_model": "",
     }
@@ -57,8 +58,10 @@ class FakeEmbedder:
 def make_llm(
     primary: FakeChat,
     *,
+    primary1: FakeChat | None = None,
     fallback: FakeChat | None = None,
     embedder: FakeEmbedder | None = None,
+    embedder1: FakeEmbedder | None = None,
     settings: Settings | None = None,
     clock=None,
 ) -> LLMClient:
@@ -68,8 +71,11 @@ def make_llm(
     return LLMClient(
         settings or make_settings(),
         primary=Provider("primary", primary, "fake-text"),
+        primary1=Provider("primary1", primary1, "fake-text-1") if primary1 else None,
+        vision1=Provider("vision1", primary1, "fake-vision-1") if primary1 else None,
         fallback=Provider("fallback", fallback, "fake-fallback") if fallback else None,
         vision=Provider("vision", primary, "fake-vision"),
         embedder=Provider("embedding", embedder or FakeEmbedder([[1.0, 0.0]]), "fake-embed"),
+        embedder1=Provider("embedding1", embedder1, "fake-embed-1") if embedder1 else None,
         **kwargs,
     )
