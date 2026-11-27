@@ -4,6 +4,7 @@ from __future__ import annotations
 
 import re
 import time
+from typing import Any
 
 from pydantic import BaseModel, Field
 
@@ -13,7 +14,7 @@ from app.llm import LLMClient
 from app.prompts import load_prompt
 from app.rag.search import ScamIndex, normalize
 from app.schemas import ChatRequest, ChatResponse
-from app.services import as_data
+from app.services import CATEGORY_VI, as_data
 
 MAX_TOKENS = 300
 MAX_SENTENCES = 5
@@ -30,6 +31,18 @@ _SCAM_RE = re.compile(
 class _ChatOut(BaseModel):
     reply: str
     usedScamIds: list[str] = Field(default_factory=list)
+
+
+def vi_categories(obj: Any) -> Any:
+    """Đổi giá trị trường `category` (food, shopping…) sang tiếng Việt để model không chép tên tiếng Anh."""
+    if isinstance(obj, dict):
+        return {
+            k: CATEGORY_VI.get(v, v) if k == "category" and isinstance(v, str) else vi_categories(v)
+            for k, v in obj.items()
+        }
+    if isinstance(obj, list):
+        return [vi_categories(v) for v in obj]
+    return obj
 
 
 def is_scam_question(message: str) -> bool:
@@ -73,7 +86,10 @@ async def chat(body: ChatRequest, *, llm: LLMClient, rag: ScamIndex, settings: S
     # Dữ liệu đi riêng một lượt user (có chữ do người khác viết: tên người nhận, nội dung CK),
     # không nhét vào system prompt
     messages.append(
-        {"role": "user", "content": f"Dữ liệu (context): {as_data(body.context)}\nscamGuides: {as_data(guides)}"}
+        {
+            "role": "user",
+            "content": f"Dữ liệu (context): {as_data(vi_categories(body.context))}\nscamGuides: {as_data(guides)}",
+        }
     )
     messages.append({"role": "assistant", "content": '{"reply":"Mình đã nắm dữ liệu.","usedScamIds":[]}'})
     for t in history:

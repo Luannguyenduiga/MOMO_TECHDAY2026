@@ -36,6 +36,7 @@ async def classify(body: ClassifyRequest, *, llm: LLMClient) -> ClassifyResponse
         _ClassifyOut,
         max_tokens=MAX_TOKENS,
         temperature=0.0,
+        allow_local=True,  # hết Gemini thì dùng khoanda-classify (Ollama) nếu có cấu hình
     )
 
     by_id: dict[str, _Item] = {}
