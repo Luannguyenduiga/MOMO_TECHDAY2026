@@ -23,7 +23,10 @@ services:
     restart: unless-stopped
     env_file: .env
     expose:
-      - "8000"                  # chỉ trong mạng Docker, backend gọi qua http://ai-service:8000
+      - "8000"                  # backend trong Docker gọi qua http://ai-service:8000
+    ports:
+      # Chỉ mở cho máy này (không ra internet): backend chạy ngoài Docker (pnpm start:dev) gọi http://localhost:8000
+      - "127.0.0.1:${AI_HOST_PORT:-8000}:8000"
 
   backend:
     build: ./server

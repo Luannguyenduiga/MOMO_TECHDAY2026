@@ -6,12 +6,14 @@ import { ActionTokenService } from './action-token.service';
 import { AuthController } from './auth.controller';
 import { AuthService } from './auth.service';
 import { JwtAuthGuard } from './jwt/jwt-auth.guard';
+import { TransactionsModule } from '../transactions/transactions.module';
 import { PinService } from './pin.service';
 
 // Global để transfers, vault, webauthn dùng ActionTokenService mà không import vòng
 @Global()
 @Module({
   imports: [
+    TransactionsModule,
     JwtModule.registerAsync({
       global: true,
       inject: [ConfigService],

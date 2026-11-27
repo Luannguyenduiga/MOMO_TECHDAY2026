@@ -37,10 +37,19 @@ export function normalizeText(s: string): string {
     .toLowerCase();
 }
 
-export function categorize(counterpartyName: string, note: string): Category {
+/** Nhóm theo luật, hoặc `null` nếu không luật nào khớp (khi đó nên hỏi AI). */
+export function matchRule(
+  counterpartyName: string,
+  note: string,
+): Category | null {
   const text = ` ${normalizeText(`${counterpartyName} ${note}`)} `;
   for (const [category, re] of RULES) {
     if (re.test(text)) return category;
   }
-  return 'transfer';
+  return null;
+}
+
+/** Không luật nào khớp thì tạm xếp `transfer`; AiCategorizerService sẽ phân loại lại sau. */
+export function categorize(counterpartyName: string, note: string): Category {
+  return matchRule(counterpartyName, note) ?? 'transfer';
 }

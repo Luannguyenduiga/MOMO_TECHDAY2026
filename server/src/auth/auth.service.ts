@@ -6,6 +6,7 @@ import { randomUUID } from 'crypto';
 import { AppError } from '../common/app-error';
 import { createDemoAccount } from '../prisma/demo-data';
 import { PrismaService } from '../prisma/prisma.service';
+import { AiCategorizerService } from '../transactions/ai-categorizer.service';
 import { AuthResponseDto, MeDto } from './dto/dto';
 
 /** Tài khoản dùng thử bị xoá sau khoảng thời gian này */
@@ -20,6 +21,7 @@ export class AuthService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly jwt: JwtService,
+    private readonly categorizer: AiCategorizerService,
   ) {}
 
   //Mỗi lần gọi tạo một user mới với ~3 tháng giao dịch, để nhiều người thử không đè nhau./
@@ -33,6 +35,8 @@ export class AuthService {
         }),
       { timeout: 15_000 },
     );
+    // ~200 giao dịch mẫu luật không bắt được: AI phân loại lại ở nền, app mở ngay không phải chờ
+    this.categorizer.enqueue(user.id);
     return this.issue(user.id);
   }
 

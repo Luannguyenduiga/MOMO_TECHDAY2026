@@ -6,6 +6,7 @@ import { AppError } from '../common/app-error';
 import { toVNIso } from '../common/time';
 import { PrismaService } from '../prisma/prisma.service';
 import { countReporters } from '../reports/report-count';
+import { AiCategorizerService } from '../transactions/ai-categorizer.service';
 import { resolveCategory } from '../transactions/category';
 import { VaultItemDto } from './dto/vault.dto';
 
@@ -72,6 +73,7 @@ export class VaultService {
   constructor(
     private readonly prisma: PrismaService,
     private readonly tokens: ActionTokenService,
+    private readonly categorizer: AiCategorizerService,
   ) {}
 
   async list(userId: string): Promise<VaultItemDto[]> {
@@ -113,7 +115,7 @@ export class VaultService {
     webauthnToken: string,
     now = new Date(),
   ): Promise<VaultItemDto & { transactionId?: string }> {
-    return this.prisma.$transaction(async (tx) => {
+    const result = await this.prisma.$transaction(async (tx) => {
       const item = await tx.vaultItem.findFirst({ where: { id, userId } });
       if (!item)
         throw new AppError('NOT_FOUND', 'Không tìm thấy khoản trong két');
@@ -192,5 +194,9 @@ export class VaultService {
         ...(transactionId ? { transactionId } : {}),
       };
     });
+    // Chuyển cho người nhận tạo giao dịch mới: luật không bắt được thì AI phân loại lại ở nền
+    if (result.transactionId)
+      this.categorizer.enqueue(userId, [result.transactionId]);
+    return result;
   }
 }
