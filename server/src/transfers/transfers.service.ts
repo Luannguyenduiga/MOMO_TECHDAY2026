@@ -9,6 +9,7 @@ import { AppError } from '../common/app-error';
 import { formatVnd } from '../common/time';
 import { PrismaService } from '../prisma/prisma.service';
 import { RiskService } from '../risk/risk.service';
+import { AiCategorizerService } from '../transactions/ai-categorizer.service';
 import { resolveCategory } from '../transactions/category';
 import { createVaultItem, moveWalletToVault } from '../vault/vault.service';
 import { TransferActionDto, TransferCheckDto } from './dto/transfer.dto';
@@ -33,6 +34,7 @@ export class TransfersService {
     private readonly risk: RiskService,
     private readonly ai: AiClientService,
     private readonly tokens: ActionTokenService,
+    private readonly categorizer: AiCategorizerService,
     config: ConfigService,
   ) {
     const v = Number(config.get('FOLLOWUP_DELAY_SECONDS'));
@@ -96,7 +98,8 @@ export class TransfersService {
   }
 
   async act(userId: string, dto: TransferActionDto) {
-    return this.prisma.$transaction(async (tx) => {
+    let sentTxId: string | undefined;
+    const result = await this.prisma.$transaction(async (tx) => {
       const check = await this.claimCheck(tx, userId, dto);
       const payload = check.payload as unknown as CheckPayload;
 
@@ -159,6 +162,7 @@ export class TransfersService {
           )),
         },
       });
+      sentTxId = txRow.id;
       const transfer = await tx.transfer.create({
         data: {
           userId,
@@ -183,6 +187,9 @@ export class TransfersService {
       }
       return { status: 'sent' as const, transferId: transfer.id };
     });
+    // Sau khi đã lưu: luật không bắt được thì AI phân loại lại ở nền
+    if (sentTxId) this.categorizer.enqueue(userId, [sentTxId]);
+    return result;
   }
 
   /**

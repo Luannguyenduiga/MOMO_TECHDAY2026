@@ -276,6 +276,18 @@ Thông báo:
 
 AI service lỗi định dạng hai lần, model lỗi hoặc hết lượt gọi thì trả **HTTP 502** để Backend dùng dự phòng.
 
+### `/v1/classify` (Backend gọi ở nền, `src/transactions/ai-categorizer.service.ts`)
+
+Nhóm của giao dịch mới được chọn theo thứ tự:
+1. Người dùng đã tự sửa nhóm cho cùng tài khoản nhận (`CategoryOverride`) → `categorySource = user`.
+2. Luật từ khoá khớp (`src/common/categorize.ts`) → `categorySource = rule`.
+3. Không luật nào khớp → tạm gán `transfer` (`rule`) để trả kết quả ngay, rồi **gọi AI ở nền** sau khi lưu xong. AI trả nhóm hợp lệ, `confidence > 0` → cập nhật nhóm, `categorySource = ai`.
+
+- Chỉ ghi đè giao dịch còn `categorySource = rule`: người dùng sửa trong lúc AI đang chạy thì giữ nhóm của người dùng.
+- Gom các cặp (người nhận, nội dung) trùng nhau, gửi lô tối đa 10 với id ngắn `"1"`, `"2"`… Kết quả theo cặp được cache 24 giờ, dùng chung cho mọi người dùng (chỉ lưu nhóm, trong bộ nhớ).
+- Các lượt chạy nối đuôi nhau trong một hàng đợi để không dồn lượt gọi Gemini. AI lỗi thì giữ nhóm theo luật, không thử lại.
+- Gọi ở: tạo phiên dùng thử (`POST /auth/demo`), chuyển tiền (`POST /transfers`, `action = send`), lấy tiền từ két chuyển cho người nhận.
+
 ### `/v1/extract`
 
 - Khi người dùng dán link, **Backend tự mở trang** (timeout ngắn, chỉ lấy chữ), rồi gửi chữ sang qua `text` kèm `url`. AI service **không tự mở URL**.
