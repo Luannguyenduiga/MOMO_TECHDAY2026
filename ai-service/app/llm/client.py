@@ -49,14 +49,19 @@ class Provider:
 _FENCE_RE = re.compile(r"^\s*```(?:json)?\s*(.*?)\s*```\s*$", re.DOTALL)
 
 
-def parse_json_output(raw: str | None, schema: type[T]) -> T:
-    """Đọc JSON từ câu trả lời của model, chấp nhận cả khi bị bọc trong ```json ... ```."""
+def parse_json_output(raw: str | None, schema: type[T], *, text_field: str | None = None) -> T:
+    """Đọc JSON từ câu trả lời của model, chấp nhận cả khi bị bọc trong ```json ... ```.
+
+    `text_field`: câu trả lời là chữ thường (không bắt đầu bằng `{`) thì dùng nguyên chữ đó cho trường này.
+    """
     if not raw or not raw.strip():
         raise ValueError("empty output")
     text = raw.strip()
     match = _FENCE_RE.match(text)
     if match:
         text = match.group(1)
+    if text_field and not text.startswith(("{", "[")):
+        return schema.model_validate({text_field: text})
     return schema.model_validate(json.loads(text))
 
 
@@ -143,6 +148,7 @@ class LLMClient:
         validate: Callable[[T], None] | None = None,
         budget: float | None = None,
         allow_local: bool = False,
+        text_field: str | None = None,
     ) -> T:
         """Gọi model, trả về đối tượng `schema` đã kiểm.
 
@@ -151,6 +157,8 @@ class LLMClient:
         `validate(result)` ném OutputRejected nếu nội dung không chấp nhận được; khi đó sinh lại 1 lần,
         vẫn sai thì ném LLMError, không thử model khác.
         `budget`: số giây còn lại của request (khi đã tiêu một phần cho RAG); mặc định cả ngân sách.
+        `text_field`: model trả chữ thường thay vì JSON thì nhận chữ đó làm trường này (vd. chat → "reply");
+        vẫn qua `validate` như bình thường.
         Gemini dùng chung `budget`; Ollama có thời gian riêng `local_call_timeout_seconds`.
         """
         if budget is None:
@@ -181,6 +189,7 @@ class LLMClient:
             result, last_error = await self._try_provider(
                 provider, full_messages, schema, deadline, call_cap,
                 max_tokens=max_tokens, temperature=temperature, validate=validate, last_error=last_error,
+                text_field=text_field,
             )
             if result is not None:
                 return result
@@ -190,6 +199,7 @@ class LLMClient:
             result, last_error = await self._try_provider(
                 local, full_messages, schema, self._clock() + local_timeout, local_timeout,
                 max_tokens=max_tokens, temperature=temperature, validate=validate, last_error=last_error,
+                text_field=text_field,
             )
             if result is not None:
                 return result
@@ -208,6 +218,7 @@ class LLMClient:
         temperature: float,
         validate: Callable[[T], None] | None,
         last_error: str,
+        text_field: str | None = None,
     ) -> tuple[T | None, str]:
         """Gọi một model, sinh lại 1 lần nếu sai định dạng.
 
@@ -238,14 +249,16 @@ class LLMClient:
 
             raw = resp.choices[0].message.content if resp.choices else None
             try:
-                result = parse_json_output(raw, schema)
+                result = parse_json_output(raw, schema, text_field=text_field)
                 if validate:
                     validate(result)
                 return result, last_error
             except (ValueError, ValidationError) as exc:
                 # json.JSONDecodeError, ValidationError và OutputRejected đều là ValueError
                 last_error = f"{provider.name}: bad output ({type(exc).__name__})"
-                logger.warning("LLM output rejected: %s", last_error)
+                # finish_reason "length" = bị cắt vì max_tokens; không log nội dung (có dữ liệu người dùng)
+                finish = getattr(resp.choices[0], "finish_reason", None) if resp.choices else None
+                logger.warning("LLM output rejected: %s, finish_reason=%s", last_error, finish)
         raise LLMError(last_error)  # sai định dạng hai lần: không thử model khác, trả 502
 
     # ---------- Embedding ----------

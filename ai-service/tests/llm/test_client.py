@@ -24,6 +24,11 @@ def test_parse_json_inside_code_fence():
     assert parse_json_output('```json\n{"text": "a"}\n```', Answer).text == "a"
 
 
+def test_parse_plain_text_as_text_field_when_allowed():
+    assert parse_json_output("Xin chào bạn.", Answer, text_field="text").text == "Xin chào bạn."
+    assert parse_json_output('{"text": "a"}', Answer, text_field="text").text == "a"
+
+
 @pytest.mark.parametrize("raw", [None, "", "   ", "not json", '{"other": 1}', "[1, 2]"])
 def test_parse_invalid_output_raises_value_error(raw):
     with pytest.raises(ValueError):

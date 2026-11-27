@@ -211,6 +211,32 @@ def test_chat_sends_category_names_in_vietnamese():
     assert "food court" in data  # chỉ đổi trường category, không đụng nội dung khác
 
 
+def test_chat_accepts_plain_text_reply_from_model():
+    c, fake = _client(["Đây là dấu hiệu lừa đảo. Bạn đừng chuyển tiền nhé."])
+    history = [{"role": "user", "content": "chào"}, {"role": "assistant", "content": "Chào bạn, mình giúp gì được?"}]
+    res = c.post("/v1/chat", json={"message": "Bên kia bảo chuyển 10tr làm visa", "history": history,
+                                   "context": {}}, headers=H)
+    assert res.status_code == 200
+    assert res.json()["reply"] == "Đây là dấu hiệu lừa đảo. Bạn đừng chuyển tiền nhé."
+    assert len(fake.calls) == 1
+
+
+def test_chat_plain_text_reply_still_checked_for_made_up_numbers():
+    c, fake = _client(["Bạn còn 999.000đ.", "Bạn còn 999.000đ."])
+    res = c.post("/v1/chat", json={"message": "Còn bao nhiêu?", "history": [], "context": {}}, headers=H)
+    assert res.status_code == 502
+    assert len(fake.calls) == 2
+
+
+def test_chat_sends_assistant_history_as_json():
+    c, fake = _client([j({"reply": "Ok.", "usedScamIds": []})])
+    history = [{"role": "user", "content": "chào"}, {"role": "assistant", "content": "Chào bạn."}]
+    c.post("/v1/chat", json={"message": "Chi tiêu ra sao?", "history": history, "context": {}}, headers=H)
+    msgs = fake.calls[0]["messages"]
+    assert {"role": "assistant", "content": '{"reply":"Chào bạn.","usedScamIds":[]}'} in msgs
+    assert {"role": "user", "content": "chào"} in msgs
+
+
 def test_chat_ignores_unknown_scam_ids_and_keeps_last_6_turns():
     c, fake = _client([j({"reply": "Mình chưa có dữ liệu về khoản này.", "usedScamIds": ["made_up"]})])
     history = [{"role": "user" if i % 2 == 0 else "assistant", "content": f"lượt {i}"} for i in range(10)]

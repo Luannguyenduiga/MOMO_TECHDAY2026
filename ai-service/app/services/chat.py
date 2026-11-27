@@ -93,7 +93,10 @@ async def chat(body: ChatRequest, *, llm: LLMClient, rag: ScamIndex, settings: S
     )
     messages.append({"role": "assistant", "content": '{"reply":"Mình đã nắm dữ liệu.","usedScamIds":[]}'})
     for t in history:
-        messages.append({"role": t.role, "content": t.content})
+        # Câu trả lời cũ của trợ lý gửi lại ở dạng JSON như model phải trả; để chữ thường thì model
+        # bắt chước, bỏ JSON (gặp thật ngày 28/11 ở câu hỏi thứ hai trở đi)
+        content = as_data({"reply": t.content, "usedScamIds": []}) if t.role == "assistant" else t.content
+        messages.append({"role": t.role, "content": content})
     messages.append({"role": "user", "content": body.message})
 
     out = await llm.chat_json(
@@ -103,6 +106,7 @@ async def chat(body: ChatRequest, *, llm: LLMClient, rag: ScamIndex, settings: S
         temperature=0.3,
         validate=validate,
         budget=settings.request_budget_seconds - (time.monotonic() - started),
+        text_field="reply",  # model vẫn trả chữ thường thì nhận làm reply (vẫn qua validate)
     )
 
     reply = out.reply.strip()
