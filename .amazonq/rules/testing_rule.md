@@ -39,6 +39,7 @@
 - Dùng fixture có dữ liệu nhỏ, rõ ràng, có thể tái lập.
 - Kiểm tra trường hợp hợp lệ, dữ liệu không hợp lệ, giá trị biên và lỗi dependency khi có liên quan.
 - Đóng application, kết nối DB, HTTP client và khôi phục timer/mock sau test.
+- Chỉ được test ở DB khoanda_test
 
 ## 3. Môi trường và dữ liệu test
 
