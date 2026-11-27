@@ -30,6 +30,21 @@ pnpm run start:dev              # http://localhost:3001
 Cần PostgreSQL đang chạy. Nhanh nhất: `docker compose up -d postgres` ở thư mục gốc.
 Cần AI service đang chạy ở `AI_SERVICE_URL`. Nếu không chạy, backend vẫn hoạt động và dùng lời giải thích dự phòng.
 
+## Chạy test
+
+```bash
+pnpm test                        # unit test, không cần DB
+pnpm run test:e2e                # e2e, chạy trên DB riêng (không đụng DB dev)
+```
+
+Test e2e tạo rất nhiều tài khoản dùng thử, giao dịch và báo cáo, nên **chạy trên DB riêng**:
+
+1. Tạo DB `khoanda_test` một lần (lệnh SQL trong `.env.test.example`).
+2. `cp .env.test.example .env.test` rồi điền mật khẩu.
+3. Mỗi lần chạy, Jest tự `prisma migrate deploy` + seed lên DB test (`test/global-setup.ts`), rồi nạp `.env.test` đè lên `.env` cho mọi file test (`test/setup-env.ts`).
+
+Thiếu `.env.test`, hoặc tên DB trong đó không chứa `test`, thì test dừng ngay để không ghi nhầm vào DB dev. Máy yếu RAM thì chạy `pnpm run test:e2e -w 2`.
+
 ## Cấu trúc thư mục
 
 ```
