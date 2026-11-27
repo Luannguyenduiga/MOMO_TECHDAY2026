@@ -62,7 +62,10 @@ describe('risk.rules (unit)', () => {
     });
 
     it('người quen (≥3 lần) → không có NEW_RECIPIENT', () => {
-      const r = assessTransfer(BASE_INPUT, { ...BASE_CTX, priorTransfersToRecipient: 3 });
+      const r = assessTransfer(BASE_INPUT, {
+        ...BASE_CTX,
+        priorTransfersToRecipient: 3,
+      });
       expect(r.reasons.some((x) => x.code === 'NEW_RECIPIENT')).toBe(false);
     });
 
@@ -93,7 +96,10 @@ describe('risk.rules (unit)', () => {
     });
 
     it('low/medium → unlockAfterSeconds = 0', () => {
-      const r = assessTransfer(BASE_INPUT, { ...BASE_CTX, priorTransfersToRecipient: 5 });
+      const r = assessTransfer(BASE_INPUT, {
+        ...BASE_CTX,
+        priorTransfersToRecipient: 5,
+      });
       if (r.level !== 'high') expect(r.unlockAfterSeconds).toBe(0);
     });
 
@@ -102,8 +108,24 @@ describe('risk.rules (unit)', () => {
       expect(r.reasons.some((x) => x.code === 'REPORTED_RECIPIENT')).toBe(true);
     });
 
+    it('1–2 người báo cáo → 30 điểm', () => {
+      const ctx = { ...BASE_CTX, priorTransfersToRecipient: 5, reportCount: 2 };
+      expect(assessTransfer(BASE_INPUT, ctx).riskScore).toBe(30);
+    });
+
+    it('≥3 người báo cáo → 45 điểm, riêng dấu hiệu này đã là medium', () => {
+      // Kịch bản thật: người nhận đã chuyển vài lần (không NEW_RECIPIENT), 4 người báo cáo
+      const ctx = { ...BASE_CTX, priorTransfersToRecipient: 3, reportCount: 4 };
+      const r = assessTransfer(BASE_INPUT, ctx);
+      expect(r.riskScore).toBe(45);
+      expect(r.level).toBe('medium');
+    });
+
     it('SUSPICIOUS_NOTE khi note có từ khoá', () => {
-      const r = assessTransfer({ ...BASE_INPUT, note: 'nap nhiem vu' }, BASE_CTX);
+      const r = assessTransfer(
+        { ...BASE_INPUT, note: 'nap nhiem vu' },
+        BASE_CTX,
+      );
       expect(r.reasons.some((x) => x.code === 'SUSPICIOUS_NOTE')).toBe(true);
     });
 
@@ -135,7 +157,9 @@ describe('risk.rules (unit)', () => {
         ],
       };
       const r = assessTransfer({ ...BASE_INPUT, amount: 500_000 }, ctx);
-      expect(r.reasons.some((x) => x.code === 'ESCALATING_TRANSFERS')).toBe(true);
+      expect(r.reasons.some((x) => x.code === 'ESCALATING_TRANSFERS')).toBe(
+        true,
+      );
     });
 
     it('OVER_BUDGET khi vượt ngân sách', () => {
@@ -225,6 +249,45 @@ describe('risk.rules (unit)', () => {
         reportedAccounts: [{ account: '0987654321', count: 2 }],
       });
       expect(r.reasons.some((x) => x.code === 'REPORTED_RECIPIENT')).toBe(true);
+    });
+
+    describe('ACCOUNT_ALERT', () => {
+      const acbSms =
+        'Chung toi phat hien tai khoan cua ban dang tieu dung o nuoc ngoai .Neu khong phai ban dang tieu dung vui long nhap vao https://v-acb.com de huy thanh toan';
+      const has = (text: string, hasLink: boolean) =>
+        assessContent({ text, reportedAccounts: [], hasLink }).reasons.some(
+          (r) => r.code === 'ACCOUNT_ALERT',
+        );
+
+      it('báo tài khoản có vấn đề + có link → ACCOUNT_ALERT', () => {
+        expect(has(acbSms, true)).toBe(true);
+        expect(
+          has('Tài khoản định danh của bạn sắp bị khoá, cập nhật ngay', true),
+        ).toBe(true);
+        expect(has('Vui long xac thuc lai tai khoan tai day', true)).toBe(true);
+      });
+
+      it('không có link → không tính (thông báo thật của ngân hàng không kèm link)', () => {
+        expect(has(acbSms, false)).toBe(false);
+      });
+
+      it('thông báo biến động số dư bình thường → không tính', () => {
+        expect(
+          has('TK 0123 +500,000VND luc 10:30. So du 2,000,000VND', true),
+        ).toBe(false);
+        expect(
+          has('Tai khoan cua ban vua nhan 500.000d tu NGUYEN VAN A', true),
+        ).toBe(false);
+      });
+    });
+
+    it('nội dung có tài khoản bị ≥3 người báo cáo → medium', () => {
+      const r = assessContent({
+        text: 'chuyển tiền cho 0987654321',
+        reportedAccounts: [{ account: '0987654321', count: 3 }],
+      });
+      expect(r.riskScore).toBe(45);
+      expect(r.level).toBe('medium');
     });
 
     it('nội dung sạch → riskScore thấp', () => {

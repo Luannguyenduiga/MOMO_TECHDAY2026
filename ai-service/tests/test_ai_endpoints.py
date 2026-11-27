@@ -221,6 +221,44 @@ def test_extract_payment_page_with_image_uses_vision_and_resizes():
     assert max(sent.size) == 1280
 
 
+def test_extract_payment_page_text_only_returns_summary():
+    out = {"kind": "payment_page", "merchantName": "Vietcombank", "domain": None, "amount": None,
+           "recipient": None, "redFlags": ["Đòi nhập OTP"],
+           "summary": "  Trang đăng nhập tự nhận là   Vietcombank, yêu cầu nhập OTP.  "}
+    c, fake = _client([j(out)])
+    body = {"kind": "payment_page", "url": "https://vcb-xacthuc.top/login",
+            "text": "Đường đi của link: https://bit.ly/x → https://vcb-xacthuc.top/login\nĐăng nhập Vietcombank"}
+    res = c.post("/v1/extract", json=body, headers=H)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["summary"] == "Trang đăng nhập tự nhận là Vietcombank, yêu cầu nhập OTP."
+    assert data["domain"] == "vcb-xacthuc.top"
+    assert fake.calls[0]["model"] == "fake-text"  # chỉ có chữ → không gọi model đọc ảnh
+
+
+def test_extract_payment_page_summary_optional_and_truncated():
+    long = "Trang " + "rất dài " * 100
+    c, _ = _client([j({"kind": "payment_page", "summary": long}), j({"kind": "payment_page", "summary": ""})])
+    body = {"kind": "payment_page", "url": "https://a.example", "text": "Nội dung trang đủ dài để đọc chữ"}
+    first = c.post("/v1/extract", json=body, headers=H).json()
+    assert len(first["summary"]) <= 300 and first["summary"].endswith("...")
+    assert c.post("/v1/extract", json=body, headers=H).json()["summary"] is None
+
+
+def test_extract_image_returns_text_and_links_cleaned():
+    out = {"kind": "invitation", "merchantName": "ACB", "claims": [],
+           "text": "Chung toi phat hien tai\n khoan cua ban   dang tieu dung o nuoc ngoai " + "x" * 3000,
+           "links": ["https://v-acb.com", "https://v-acb.com", "", 123, "bit.ly/a", "b.top", "c.top", "d.top", "e.top"]}
+    c, fake = _client([j(out)])
+    res = c.post("/v1/extract", json={"kind": "invitation", "imageBase64": _png_b64()}, headers=H)
+    assert res.status_code == 200
+    data = res.json()
+    assert data["text"].startswith("Chung toi phat hien tai khoan cua ban dang tieu dung")
+    assert len(data["text"]) == 1500
+    assert data["links"] == ["https://v-acb.com", "bit.ly/a", "b.top", "c.top", "d.top"]
+    assert fake.calls[0]["max_tokens"] == 900
+
+
 def test_extract_transaction_history_normalises_type_and_amount():
     out = {"kind": "transaction_history", "transactions": [
         {"date": "2026-11-20", "amount": "-1.500.000", "type": "chi", "counterparty": "A", "note": None},

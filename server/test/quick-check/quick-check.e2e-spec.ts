@@ -122,6 +122,89 @@ describe('Quick check (e2e)', () => {
       .send({ text: 'Hoá đơn tiền điện tháng 11' })
       .expect(200);
     expect(res.body.level).toBe('low');
+    expect((res.body as { links: unknown[] }).links).toEqual([]);
+  });
+
+  describe('link trong chữ OCR', () => {
+    type Found = { url: string; host: string; reasons: { code: string }[] };
+    type Body = { links: Found[]; reasons: { code: string }[]; level: string };
+    let fetchSpy: jest.SpyInstance;
+    beforeEach(() => {
+      fetchSpy = jest.spyOn(global, 'fetch');
+    });
+    afterEach(() => fetchSpy.mockRestore());
+
+    it('ảnh + ocrText có link → trả links[] chấm bằng luật, KHÔNG mở link', async () => {
+      const res = await post()
+        .field(
+          'ocrText',
+          'Chúc mừng bạn nhận quà tri ân! Bấm bit.ly/qua-tri-an hoặc tải app tại hxxps://dl[.]example/VNeID.apk',
+        )
+        .attach('image', PNG, { filename: 'a.png', contentType: 'image/png' })
+        .expect(200);
+
+      const body = res.body as Body;
+      const links = body.links;
+      expect(links.map((l) => l.url)).toEqual([
+        'https://bit.ly/qua-tri-an',
+        'https://dl.example/VNeID.apk',
+      ]);
+      expect(links[0].reasons.map((r) => r.code)).toEqual(['LINK_SHORTENER']);
+      expect(links[1].reasons.map((r) => r.code)).toEqual(['LINK_APK']);
+
+      // Dấu hiệu của link được cộng vào điểm của cả nội dung
+      const codes = body.reasons.map((r) => r.code);
+      expect(codes).toEqual(
+        expect.arrayContaining(['LINK_APK', 'LINK_SHORTENER']),
+      );
+      expect(body.level).not.toBe('low');
+
+      // Không request nào tới link (AI giả không gọi fetch)
+      const urls = (fetchSpy.mock.calls as unknown[][]).map((c) =>
+        String(c[0]),
+      );
+      expect(
+        urls.some((u) => u.includes('bit.ly') || u.includes('dl.example')),
+      ).toBe(false);
+    });
+
+    it('chỉ gửi ảnh (không ocrText): dùng chữ và link AI đọc được trong ảnh', async () => {
+      ctx.ai.extract = () =>
+        Promise.resolve({
+          kind: 'payment_page',
+          merchantName: 'ACB',
+          domain: 'v-acb.com',
+          redFlags: ['Tên miền lạ'],
+          text: 'Chung toi phat hien tai khoan cua ban dang tieu dung o nuoc ngoai .Neu khong phai ban dang tieu dung vui long nhap vao https:// v-acb.com de huy thanh toan',
+          links: ['https://v-acb.com'],
+        });
+      const res = await post()
+        .field('kind', 'payment_page')
+        .attach('image', PNG, { filename: 'sms.png', contentType: 'image/png' })
+        .expect(200);
+      const body = res.body as Body;
+
+      expect(body.links.map((l) => l.url)).toEqual(['https://v-acb.com/']);
+      expect(body.links[0].reasons.map((r) => r.code)).toEqual([
+        'BRAND_IMPERSONATION',
+      ]);
+      expect(body.reasons.map((r) => r.code)).toEqual(
+        expect.arrayContaining(['BRAND_IMPERSONATION', 'ACCOUNT_ALERT']),
+      );
+      expect(body.level).toBe('high');
+    });
+
+    it('link trùng với url người dùng dán thì không lặp lại trong links[]', async () => {
+      const res = await post()
+        .send({
+          url: 'https://shopee-sale.example/flash',
+          text: 'Mở https://shopee-sale.example/flash để nhận mã',
+        })
+        .expect(200);
+      const body = res.body as Body;
+      expect(body.links).toEqual([]);
+      expect(body.reasons.map((r) => r.code)).toContain('SUSPICIOUS_LINK');
+    });
   });
 });
 

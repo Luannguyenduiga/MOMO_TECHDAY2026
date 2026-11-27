@@ -21,6 +21,20 @@ const REASON_SENTENCE: Record<string, string> = {
   TASK_KEYWORDS:
     'Nội dung nhắc đến nhiệm vụ, hoa hồng, giống kiểu lừa làm việc online.',
   DEPOSIT_REQUEST: 'Nội dung yêu cầu đặt cọc hoặc nạp tiền trước.',
+  LINK_APK:
+    'Link tải về file cài ứng dụng ngoài kho chính thức, có thể là ứng dụng giả để chiếm quyền điện thoại.',
+  BRAND_IMPERSONATION:
+    'Trang tự nhận là thương hiệu quen thuộc nhưng không nằm trên tên miền chính chủ.',
+  LINK_ASKS_SECRET:
+    'Trang đòi nhập mật khẩu, OTP hoặc số thẻ trên một tên miền lạ.',
+  LINK_IP_HOST:
+    'Link dùng địa chỉ IP thay cho tên miền, trang thật hiếm khi làm vậy.',
+  LINK_PUNYCODE: 'Tên miền dùng ký tự đặc biệt dễ nhìn nhầm với tên miền thật.',
+  LINK_REDIRECT_OTHER_DOMAIN: 'Link tự chuyển bạn sang một tên miền khác.',
+  LINK_SHORTENER: 'Link rút gọn che mất địa chỉ thật của trang.',
+  LINK_NO_HTTPS: 'Trang không dùng kết nối bảo mật (https).',
+  ACCOUNT_ALERT:
+    'Tin nhắn báo tài khoản có vấn đề rồi bảo bấm link để xử lý, trong khi ngân hàng không gửi link qua tin nhắn.',
 };
 
 const ACTION: Record<RiskLevel, string> = {

@@ -63,7 +63,7 @@ server/
 | `NEW_RECIPIENT`        | Lần đầu chuyển cho người nhận này                                       | +15                    |
 | `AMOUNT_UNUSUAL`       | Số tiền > 3 lần trung vị các khoản chuyển cho người lạ trong 90 ngày | +25                    |
 | `ESCALATING_TRANSFERS` | ≥ 3 lần trong 24 giờ cho cùng người nhận, số tiền tăng dần           | +30                    |
-| `REPORTED_RECIPIENT`   | Tài khoản đã bị người dùng khác báo cáo                              | +30                    |
+| `REPORTED_RECIPIENT`   | Tài khoản đã bị người dùng khác báo cáo                              | +30 (từ 3 người: +45)  |
 | `SUSPICIOUS_NOTE`      | Nội dung có từ khoá như "nhiem vu", "hoa hong", "dau tu", "coc"            | +10                    |
 | `ODD_HOUR`             | Chuyển từ 0h–5h, khác thói quen                                            | +10                    |
 | `OVER_BUDGET`          | Vượt xa ngân sách tháng                                                    | +5                     |

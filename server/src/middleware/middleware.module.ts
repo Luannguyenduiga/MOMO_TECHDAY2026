@@ -26,7 +26,7 @@ function rateLimitEnabled(): boolean {
  *
  * Giới hạn mặc định cho mỗi IP mỗi phút (đổi bằng biến môi trường):
  * - auth (demo/login/register): RATE_LIMIT_AUTH_MAX = 20. Ban giám khảo có thể chung 1 IP wifi.
- * - gọi AI (quick-check, assistant, transfers/check, insights): RATE_LIMIT_AI_MAX = 30
+ * - gọi AI (quick-check, link-check, assistant, transfers/check, insights): RATE_LIMIT_AI_MAX = 30
  * - mọi route còn lại: RATE_LIMIT_GLOBAL_MAX = 300
  */
 @Module({})
@@ -65,6 +65,7 @@ export class MiddlewareModule implements NestModule {
       )
       .forRoutes(
         { path: 'quick-check', method: RequestMethod.POST },
+        { path: 'link-check', method: RequestMethod.POST },
         { path: 'assistant/chat', method: RequestMethod.POST },
         { path: 'transfers/check', method: RequestMethod.POST },
         { path: 'insights/monthly', method: RequestMethod.GET },

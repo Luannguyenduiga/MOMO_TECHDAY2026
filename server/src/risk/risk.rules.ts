@@ -1,7 +1,15 @@
+import { isIP } from 'net';
 import { normalizeText } from '../common/categorize';
 import { formatVnd, hourVN } from '../common/time';
 import type { RiskLevel, RiskReason } from '../ai-client/ai-client.types';
-import { isSuspiciousDomain } from './suspicious-domains';
+import {
+  isSuspiciousDomain,
+  brandInHost,
+  impersonatedBrand,
+  isOfficialDomain,
+  registrableDomain,
+  URL_SHORTENERS,
+} from './suspicious-domains';
 
 /**
  * Luật chấm rủi ro – hàm thuần, không gọi DB, để test từng luật.
@@ -21,9 +29,26 @@ export const RISK_WEIGHTS = {
   HIGH_RETURN_CLAIM: 45,
   TASK_KEYWORDS: 35,
   DEPOSIT_REQUEST: 15,
+  ACCOUNT_ALERT: 35,
+  // Dùng cho /link-check (lần theo đường link)
+  LINK_APK: 55,
+  BRAND_IMPERSONATION: 45,
+  LINK_ASKS_SECRET: 35,
+  LINK_IP_HOST: 30,
+  LINK_PUNYCODE: 30,
+  LINK_REDIRECT_OTHER_DOMAIN: 15,
+  LINK_SHORTENER: 15,
+  LINK_NO_HTTPS: 10,
 } as const;
 
 export type RiskCode = keyof typeof RISK_WEIGHTS;
+
+/**
+ * Bị nhiều người báo cáo thì nặng hơn: từ 3 người trở lên cộng thêm điểm,
+ * để riêng dấu hiệu này đã đủ mức medium (30 + 15 = 45 ≥ 40) và luôn có AI giải thích.
+ */
+export const REPORTED_MANY_MIN = 3;
+export const REPORTED_MANY_BONUS = 15;
 
 /** Số lần chuyển trước đó cho cùng người nhận để coi là "người quen". */
 export const KNOWN_RECIPIENT_MIN_TRANSFERS = 3;
@@ -156,12 +181,14 @@ export function assessTransfer(
     }
   }
 
+  let bonus = 0;
   if (ctx.reportCount > 0) {
     add(
       'REPORTED_RECIPIENT',
       'Tài khoản này đã bị người dùng khác báo cáo',
       `Đã có ${ctx.reportCount} người báo cáo tài khoản này`,
     );
+    if (ctx.reportCount >= REPORTED_MANY_MIN) bonus += REPORTED_MANY_BONUS;
   }
 
   const keywords = findKeywords(input.note);
@@ -199,14 +226,24 @@ export function assessTransfer(
     }
   }
 
-  return finalize(reasons);
+  return finalize(reasons, bonus);
 }
+
+/**
+ * Tin nhắn báo tài khoản / thẻ có vấn đề (đã bỏ dấu): bị khoá, tiêu dùng ở nước ngoài, giao dịch lạ,
+ * cần huỷ giao dịch, xác thực / cập nhật thông tin...
+ */
+const ACCOUNT_ALERT_RE =
+  /(tai khoan|the|vi|so du)\b.{0,50}?\b(bi khoa|tam khoa|se bi khoa|sap bi khoa|bi dong bang|bi tam ngung|het han|dang tieu dung|o nuoc ngoai|giao dich (bat thuong|la)|bi tru tien|bi xam nhap)|phat hien .{0,40}?(giao dich|dang nhap|tieu dung)|(huy|ngan chan) (giao dich|thanh toan)|xac thuc (lai|sinh trac|tai khoan|thong tin)|cap nhat (sinh trac|thong tin|tai khoan|cccd|can cuoc)/;
 
 /** Luật cho /quick-check: chấm nội dung ảnh, tin nhắn, trang web. */
 export function assessContent(input: {
   text: string;
   url?: string;
   reportedAccounts: { account: string; count: number }[];
+  extraReasons?: RiskAssessment['reasons'];
+  /** Nội dung có đường link (dùng cho ACCOUNT_ALERT). */
+  hasLink?: boolean;
 }): RiskAssessment {
   const reasons: RiskAssessment['reasons'] = [];
   const add = (code: RiskCode, message: string, evidence?: string) =>
@@ -241,6 +278,18 @@ export function assessContent(input: {
     add('DEPOSIT_REQUEST', 'Yêu cầu đặt cọc hoặc nạp tiền trước');
   }
 
+  // Báo tài khoản có vấn đề + bảo bấm link để xử lý. Ngân hàng, cơ quan nhà nước không gửi link
+  // qua tin nhắn, nên chỉ tính khi nội dung có link.
+  const alert = ACCOUNT_ALERT_RE.exec(t);
+  if (alert && input.hasLink) {
+    add(
+      'ACCOUNT_ALERT',
+      'Báo tài khoản có vấn đề rồi bảo bấm link để xử lý; ngân hàng không gửi link qua tin nhắn',
+      `"${alert[0].trim()}"`,
+    );
+  }
+
+  let bonus = 0;
   const reported = input.reportedAccounts.filter((a) => a.count > 0);
   if (reported.length) {
     const top = reported.sort((a, b) => b.count - a.count)[0];
@@ -249,13 +298,23 @@ export function assessContent(input: {
       'Số tài khoản trong nội dung đã bị báo cáo',
       `Đã có ${top.count} người báo cáo tài khoản ${top.account}`,
     );
+    if (top.count >= REPORTED_MANY_MIN) bonus += REPORTED_MANY_BONUS;
   }
 
-  return { ...finalize(reasons), unlockAfterSeconds: 0 };
+  // Lý do đã tính sẵn ở bước khác (vd. luật link); bỏ trùng mã
+  for (const r of input.extraReasons ?? []) {
+    if (!reasons.some((x) => x.code === r.code)) reasons.push(r);
+  }
+
+  return { ...finalize(reasons, bonus), unlockAfterSeconds: 0 };
 }
 
-function finalize(reasons: RiskAssessment['reasons']): RiskAssessment {
-  const raw = reasons.reduce((s, r) => s + RISK_WEIGHTS[r.code], 0);
+/** `bonus`: điểm cộng thêm ngoài trọng số cố định (vd. bị nhiều người báo cáo). */
+function finalize(
+  reasons: RiskAssessment['reasons'],
+  bonus = 0,
+): RiskAssessment {
+  const raw = reasons.reduce((s, r) => s + RISK_WEIGHTS[r.code], bonus);
   const riskScore = Math.min(100, raw);
   const level = levelOf(riskScore);
   // Lý do nặng nhất lên đầu
@@ -269,4 +328,104 @@ export function hostOf(url: string): string {
   } catch {
     return url;
   }
+}
+
+/** Kết quả lần theo link mà luật cần (xem link-check/link-inspector.ts). */
+export type LinkFacts = {
+  url: string;
+  finalUrl: string;
+  hosts: string[];
+  isApk: boolean;
+  title: string | null;
+  asksPassword: boolean;
+  asksOtpOrCard: boolean;
+};
+
+/** Luật cho /link-check: chấm đường đi của link và trang cuối. Chưa cộng điểm (finalize ở assessContent). */
+export function linkReasons(f: LinkFacts): RiskAssessment['reasons'] {
+  const reasons: RiskAssessment['reasons'] = [];
+  const add = (code: RiskCode, message: string, evidence?: string) =>
+    reasons.push({ code, message, ...(evidence ? { evidence } : {}) });
+
+  const first = hostOf(f.url).toLowerCase();
+  const last = hostOf(f.finalUrl).toLowerCase();
+  const hosts = f.hosts.map((h) => h.toLowerCase());
+
+  const lookalike = hosts.find((h) => isSuspiciousDomain(h));
+  if (lookalike)
+    add(
+      'SUSPICIOUS_LINK',
+      'Tên miền giống trang nhái',
+      `Tên miền ${lookalike}`,
+    );
+
+  if (f.isApk)
+    add(
+      'LINK_APK',
+      'Link tải về file cài ứng dụng (APK) ngoài kho ứng dụng chính thức',
+      `File từ ${last}`,
+    );
+
+  const brand = f.title ? impersonatedBrand(f.title, last) : null;
+  // Đã nằm trong danh sách nhái (SUSPICIOUS_LINK) thì không tính thêm lần nữa
+  const hostBrandAt = lookalike ? undefined : hosts.find((h) => brandInHost(h));
+  if (brand)
+    add(
+      'BRAND_IMPERSONATION',
+      `Trang tự nhận là ${brand} nhưng không nằm trên tên miền chính chủ`,
+      `Tiêu đề "${f.title}" trên ${last}`,
+    );
+  else if (hostBrandAt)
+    add(
+      'BRAND_IMPERSONATION',
+      `Tên miền mang tên ${brandInHost(hostBrandAt)} nhưng không phải tên miền chính chủ`,
+      `Tên miền ${hostBrandAt}`,
+    );
+
+  if ((f.asksPassword || f.asksOtpOrCard) && !isOfficialDomain(last)) {
+    const what = [
+      f.asksPassword ? 'mật khẩu' : null,
+      f.asksOtpOrCard ? 'OTP hoặc số thẻ' : null,
+    ]
+      .filter(Boolean)
+      .join(', ');
+    add('LINK_ASKS_SECRET', `Trang đòi nhập ${what}`, `Trên tên miền ${last}`);
+  }
+
+  const ipHost = hosts.find((h) => isIP(h.replace(/^\[|\]$/g, '')));
+  if (ipHost)
+    add(
+      'LINK_IP_HOST',
+      'Link dùng địa chỉ IP thay cho tên miền',
+      `Địa chỉ ${ipHost}`,
+    );
+
+  const puny = hosts.find((h) =>
+    h.split('.').some((l) => l.startsWith('xn--')),
+  );
+  if (puny)
+    add(
+      'LINK_PUNYCODE',
+      'Tên miền dùng ký tự đặc biệt dễ nhìn nhầm với tên miền thật',
+      `Tên miền ${puny}`,
+    );
+
+  if (registrableDomain(first) !== registrableDomain(last))
+    add(
+      'LINK_REDIRECT_OTHER_DOMAIN',
+      'Link chuyển sang một tên miền khác',
+      `${first} → ${last}`,
+    );
+
+  if (
+    hosts.some(
+      (h) => URL_SHORTENERS.has(registrableDomain(h)) || URL_SHORTENERS.has(h),
+    )
+  )
+    add('LINK_SHORTENER', 'Link rút gọn che mất địa chỉ thật', `Qua ${first}`);
+
+  if (f.finalUrl.startsWith('http:'))
+    add('LINK_NO_HTTPS', 'Trang cuối không dùng kết nối bảo mật (https)', last);
+
+  return reasons;
 }

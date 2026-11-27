@@ -3,6 +3,10 @@ import { AiClientService } from '../ai-client/ai-client.service';
 import type { ExtractKind } from '../ai-client/ai-client.types';
 import { fallbackExplanation } from '../ai-client/fallback';
 import { AppError } from '../common/app-error';
+import {
+  checkLinkWithoutOpening,
+  extractLinks,
+} from '../link-check/extract-links';
 import { RiskService } from '../risk/risk.service';
 import { ALLOWED_IMAGE_TYPES, QuickCheckDto } from './dto/quick-check.dto';
 import { fetchPageText } from './safe-fetch';
@@ -49,22 +53,43 @@ export class QuickCheckService {
       ...(text ? { text } : {}),
     });
 
-    // Gộp thêm phần AI đọc được (lời hứa, dấu hiệu, người nhận) để luật bắt được
+    // Chữ AI đọc được trong ảnh (AI làm OCR khi FE không gửi ocrText)
+    const imageText = typeof extracted?.text === 'string' ? extracted.text : '';
+    const domain =
+      typeof extracted?.domain === 'string' ? extracted.domain : undefined;
+
+    // Link trong chữ OCR / tin nhắn / ảnh: chấm bằng luật, KHÔNG mở (mở link lừa đảo có thể báo
+    // cho kẻ gian biết nạn nhân đã bấm). FE hiện nút "Kiểm tra link" → POST /link-check.
+    const pastedUrl = url ? safeNormalize(url) : null;
+    const links = extractLinks(
+      [dto.text, dto.ocrText, imageText, ...asStrings(extracted?.links), domain]
+        .filter(Boolean)
+        .join('\n'),
+    )
+      .filter((l) => l !== pastedUrl)
+      .map(checkLinkWithoutOpening);
+    const linkCodes = new Set<string>();
+    const fromLinks = links
+      .flatMap((l) => l.reasons)
+      .filter((r) => !linkCodes.has(r.code) && !!linkCodes.add(r.code));
+
+    // Gộp thêm phần AI đọc được (chữ trong ảnh, lời hứa, dấu hiệu, người nhận) để luật bắt được
     const extractedText = extracted
       ? [
+          imageText,
           extracted.recipient,
           extracted.merchantName,
           ...asStrings(extracted.claims),
           ...asStrings(extracted.redFlags),
         ]
-          .filter((s): s is string => typeof s === 'string')
+          .filter((s): s is string => typeof s === 'string' && s.length > 0)
           .join('\n')
       : '';
-    const domain =
-      typeof extracted?.domain === 'string' ? extracted.domain : undefined;
     const assessment = await this.risk.assessContent(
       [text, extractedText].filter(Boolean).join('\n'),
       url ?? domain,
+      fromLinks,
+      links.length > 0 || !!url,
     );
 
     const ai = assessment.reasons.length
@@ -83,6 +108,7 @@ export class QuickCheckService {
 
     return {
       extracted: extracted ?? null,
+      links,
       riskScore: assessment.riskScore,
       level: assessment.level,
       reasons: assessment.reasons,
@@ -94,6 +120,16 @@ export class QuickCheckService {
       // true khi có ít nhất một bước AI chạy được
       aiUsed: ai !== null || extracted !== null,
     };
+  }
+}
+
+function safeNormalize(url: string): string | null {
+  try {
+    return new URL(
+      /^https?:\/\//i.test(url) ? url : `https://${url}`,
+    ).toString();
+  } catch {
+    return null;
   }
 }
 

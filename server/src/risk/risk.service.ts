@@ -27,7 +27,12 @@ export class RiskService {
   }
 
   /** Chấm nội dung /quick-check; đếm báo cáo cho các số tài khoản tìm thấy trong nội dung. */
-  async assessContent(text: string, url?: string): Promise<RiskAssessment> {
+  async assessContent(
+    text: string,
+    url?: string,
+    extraReasons?: RiskAssessment['reasons'],
+    hasLink?: boolean,
+  ): Promise<RiskAssessment> {
     const accounts = [...new Set(text.match(/\b\d{9,14}\b/g) ?? [])].slice(
       0,
       5,
@@ -38,7 +43,13 @@ export class RiskService {
         count: await countReporters(this.prisma, account),
       })),
     );
-    return assessContent({ text, url, reportedAccounts });
+    return assessContent({
+      text,
+      url,
+      reportedAccounts,
+      extraReasons,
+      hasLink,
+    });
   }
 
   async buildContext(

@@ -6,6 +6,7 @@ import { AppController } from './app.controller';
 import { AssistantModule } from './assistant/assistant.module';
 import { AuthModule } from './auth/auth.module';
 import { InsightsModule } from './insights/insights.module';
+import { LinkCheckModule } from './link-check/link-check.module';
 import { MiddlewareModule } from './middleware/middleware.module';
 import { NotificationsModule } from './notifications/notifications.module';
 import { PrismaModule } from './prisma/prisma.module';
@@ -30,6 +31,7 @@ import { WebauthnModule } from './webauthn/webauthn.module';
     WebauthnModule,
     VaultModule,
     QuickCheckModule,
+    LinkCheckModule,
     InsightsModule,
     AssistantModule,
     ReportsModule,
