@@ -1,141 +1,114 @@
-# Note.md — Bugs cần fix
+# Note.md — Việc cần làm phần AI và BE để kịp nộp 3/12
 
-## BUG-01 · HIGH · `transactions.controller.ts`
+Cập nhật: 27/11/2026. Kế hoạch tổng: [docs/KE_HOACH_TIEP_THEO.md](../docs/KE_HOACH_TIEP_THEO.md). Luồng demo A–D: file ý tưởng `docs/Khoan_Da_Bao_Cao_v2.docx`.
 
-**Vị trí:** `src/transactions/transactions.controller.ts` — method `updateCategory`
+**Nguyên tắc:** demo chạy trọn luồng A–D trên môi trường deploy, cả khi có AI lẫn khi mất AI, quan trọng hơn mọi tính năng mới. Bỏ hẳn agent "hỏi lại trước khi chuyển" (mục 4 của kế hoạch); chỉ đưa vào slide "hướng phát triển".
 
-**Mô tả:** Dùng `@Query('id')` thay vì `@Param('id')` để lấy transaction id.
+Mức ưu tiên: **P0** = thiếu thì demo hỏng · **P1** = làm demo tốt hơn rõ rệt · **P2** = còn thời gian mới làm.
 
-```ts
-// SAI
-updateCategory(
-  @CurrentUser() user: AuthUser,
-  @Query('id') id: string,       // ← id luôn undefined
-  @Query() dto: UpdateTransactionDto,
-)
+## Lịch
 
-// ĐÚNG
-updateCategory(
-  @CurrentUser() user: AuthUser,
-  @Param('id') id: string,       // ← lấy từ route :id
-  @Query() dto: UpdateTransactionDto,
-)
-```
-
-**Tác động:** Mọi request `PATCH /api/transactions/:id/category` đều nhận `id = undefined` → service luôn throw `NOT_FOUND` dù id hợp lệ.
-
-**Test liên quan:** `test/transactions/transactions.e2e-spec.ts` — "category hợp lệ → cập nhật thành công"
+| Ngày | AI | BE |
+|---|---|---|
+| 28/11 | A1 dự phòng nhiều tầng, A3 sửa chat | B1 deploy, B4 lint |
+| 29/11 | A2 cache demo, A4 explain-risk | B2 e2e luồng A–D, B3 cache demo, B5 `categorySource` |
+| 30/11 – 1/12 | A5–A7 (nếu kịp) | B6 luật hối thúc, chạy luồng A–D cùng FE trên môi trường deploy, sửa lỗi |
+| 2/12 | Đóng băng code. Bật thanh toán Gemini (đặt giới hạn chi tiêu), chạy trước các kịch bản demo để cache sẵn | Đóng băng code. Kiểm tra link demo, tài khoản demo |
 
 ---
 
-## BUG-02 · HIGH · `reports.service.ts`
+## Phần AI (`ai-service/`)
 
-**Vị trí:** `src/reports/reports.service.ts` — method `create`
+### A1 · P0 · Dự phòng nhiều tầng cho từng endpoint
+- `LLMClient` nhận danh sách model theo endpoint: mọi endpoint đi **Gemini → Gemini key thứ hai**; riêng `classify` thêm **`khoanda-classify` (Ollama)** ở cuối.
+- Gemini trả sai định dạng thì chuyển sang model kế tiếp, không trả 502 ngay.
+- Chia thời gian: model chính tối đa ~2 s để tầng sau còn thời gian. Tầng Ollama có thời gian chờ riêng (8–10 s), vì `khoanda-classify` lô 6–10 có p95 22 s (xem `docs_ai/FINETUNE_REPORT.md`). Model trên máy chỉ nhận lô ≤ 5 giao dịch.
+- Biến môi trường mới: `AI_API_KEY_2` (key thứ hai), `FALLBACK_AI_*` cho Ollama. Cập nhật `.env.example`.
+- **Xong khi:** đặt sai `AI_API_KEY` → các endpoint vẫn trả kết quả bằng key thứ hai; tắt cả hai key → backend dùng câu dự phòng, `aiUsed: false`. Có test cho từng trường hợp.
 
-**Mô tả:** `throw new AppError('ALREADY_REPORTED', ...)` nhưng `ALREADY_REPORTED` không có trong `ErrorCode` ở `src/common/app-error.ts`.
+### A2 · P0 · Cache theo hash đầu vào cho kịch bản demo
+- Cache kết quả `explain-risk`, `extract` (theo hash ảnh), `chat`, `summarize-month` theo hash đầu vào, TTL dài (vd. 24 h), trong bộ nhớ.
+- Ngày 2/12 chạy trước các kịch bản demo để cache có sẵn câu trả lời: lúc demo nhanh và không phụ thuộc quota Gemini.
+- Lưu ý: cache ở BE (`ai-client.service.ts`) có `userId` trong khoá, mà mỗi phiên dùng thử là user mới, nên không trúng giữa các phiên. Cache ở AI service không có `userId` thì trúng.
+- **Xong khi:** gọi lại cùng kịch bản lần 2 trả về < 100 ms, không gọi Gemini.
 
-```ts
-// app-error.ts — thiếu entry này
-export const ErrorCode = {
-  // ...
-  // ALREADY_REPORTED: 409  ← THIẾU
-};
-```
+### A3 · P0 · Sửa chất lượng câu trả lời chatbot (`/v1/chat`)
+Đã thấy khi gọi thật ngày 27/11:
+- Còn lẫn tên nhóm tiếng Anh: "ăn uống **(food)**". Dịch tên nhóm trong `context` sang tiếng Việt trước khi gửi model.
+- Lộ cách tính: "(lấy ngân sách trừ tổng chi)". Sửa `prompts/chat.md`: không giải thích công thức.
+- Lặp câu ở câu trả lời về lừa đảo ("không nạp tiền để rút..." hai lần). Thêm quy tắc "không nhắc lại một ý".
+- **Xong khi:** 3 câu hỏi mẫu ("Tháng này chi nhiều nhất vào đâu?", "Còn tiêu được bao nhiêu?", "Có người bảo nạp tiền làm nhiệm vụ…") không còn 3 lỗi trên.
 
-**Tác động:** `ErrorCode['ALREADY_REPORTED']` = `undefined` → `HttpException` nhận status `undefined` → crash 500 thay vì 409 khi user báo cáo cùng tài khoản lần 2.
+### A4 · P1 · `explain-risk` khớp sai thủ đoạn
+- Nội dung "nap luot choi tai F88" bị khớp "Thuê tài khoản quảng cáo Facebook, Google chạy bùng tiền". Tăng ngưỡng điểm RAG cho `explain-risk`, hoặc tạo câu truy vấn RAG từ `reasons` thay vì nguyên nội dung.
+- `explain-risk` hay chép gần nguyên ví dụ mẫu trong prompt: viết lại ví dụ cho đa dạng.
+- **Xong khi:** 5 kịch bản demo đều khớp đúng thủ đoạn hoặc không gắn `scamMatch`.
 
-**Fix:** Thêm `ALREADY_REPORTED: 409` vào `ErrorCode` trong `src/common/app-error.ts`.
+### A5 · P1 · Thử `extract` với ảnh thật
+- Tạo `tests/images/` với ~10 ảnh: lời mời đầu tư, tin nhắn "làm nhiệm vụ", shop giả, tin nhắn giả ngân hàng có link (vd. ảnh SMS giả ACB ngày 27/11), lịch sử chuyển khoản.
+- Kiểm `text` và `links[]` AI đọc được, đo độ trễ (ảnh ACB: ~3,6 s).
 
-**Test liên quan:** `test/reports/reports.e2e-spec.ts` — "báo cáo cùng tài khoản lần 2 → 409"
+### A6 · P2 · Đo RAG bằng embedding thật
+- `docs_ai/RAG_EVAL_REPORT.md` hiện mới đo bằng từ khoá. Chạy `scripts/eval_rag.py` với `gemini-embedding-001`, cập nhật báo cáo (số liệu cho slide).
 
----
-
-## BUG-03 · HIGH · `vault.service.ts`
-
-**Vị trí:** `src/vault/vault.service.ts` — method `release`
-
-**Mô tả:** `throw new AppError('ALREADY_RELEASED', ...)` nhưng `ALREADY_RELEASED` không có trong `ErrorCode`.
-
-**Tác động:** Khi release vault item đã được lấy ra, server crash 500 thay vì trả lỗi có kiểm soát.
-
-**Fix:** Thêm `ALREADY_RELEASED: 409` vào `ErrorCode` trong `src/common/app-error.ts`.
-
----
-
-## BUG-04 · MEDIUM · `quick-check.service.ts`
-
-**Vị trí:** `src/quick-check/quick-check.service.ts` — method `check`
-
-**Mô tả:** `throw new AppError('UNSUPPORTED_MEDIA', ...)` nhưng `UNSUPPORTED_MEDIA` không có trong `ErrorCode`.
-
-**Tác động:** Upload ảnh sai định dạng (không phải PNG/JPEG/WebP) → crash 500 thay vì 4xx.
-
-**Fix:** Thêm `UNSUPPORTED_MEDIA: 415` vào `ErrorCode` trong `src/common/app-error.ts`.
+### A7 · P2 · Fine-tune
+- Đặt `OLLAMA_KEEP_ALIVE=-1` trên máy chạy Ollama.
+- Bản 3B (`classify_lora.zip` ngày 27/11) chưa xuất GGUF, model gốc 3B kém 4B 20 điểm → giữ v1 (4B). Train lại đủ 1 epoch, `max_seq_length = 4096` để sau 3/12.
 
 ---
 
-## BUG-05 · LOW · `reports.controller.ts`
+## Phần BE (`server/`)
 
-**Vị trí:** `src/reports/reports.controller.ts` — method `guide`
+### B1 · P0 · Deploy
+- Chọn nơi chạy: VPS (an toàn nhất cho demo, chạy đúng `docker compose` đã thử) hoặc Render free + Neon + Vercel (miễn phí nhưng ngủ khi không có truy cập → phải ping trước khi demo).
+- Biến môi trường trên môi trường deploy (không commit): `JWT_SECRET` mạnh, `AI_INTERNAL_KEY`, `DATABASE_URL`, `AI_SERVICE_URL`, `CORS_ORIGIN` = tên miền FE, `WEBAUTHN_RP_ID` / `WEBAUTHN_ORIGIN` = tên miền FE (sai là Face ID không chạy), `FOLLOWUP_DELAY_SECONDS=60` cho demo.
+- Lần chạy đầu: `RUN_SEED=1` (container tự `migrate deploy` + seed), sau đó bỏ.
+- FE build với `VITE_API_URL=https://<api>/api`.
+- **Xong khi:** từ điện thoại mở link FE, tạo phiên dùng thử, chuyển tiền, kiểm nhanh ảnh đều chạy qua HTTPS.
 
-**Mô tả:** `GET /api/help/scam-guide` thiếu decorator `@Public()` nên bị `JwtAuthGuard` chặn, yêu cầu token dù đây là endpoint public guide.
+### B2 · P0 · Test e2e cho 4 luồng A–D
+- `test/flows/flows.e2e-spec.ts`: mỗi luồng một chuỗi gọi API giống người dùng thật, bằng tài khoản dùng thử. Chạy 2 lần: AI giả trả kết quả, và AI lỗi (dự phòng).
+  - A: `/auth/demo` → `/transactions` → `/insights/monthly` → `/assistant/chat`.
+  - B: `/transfers/check` (kịch bản lừa → `high`, chuyển cho mẹ → `low`) → `/transfers` `send` → thông báo nhắc lại → `/reports`.
+  - C: `/quick-check` ảnh có link → `links[]` → `/link-check`.
+  - D: `/transfers/check` → `/transfers` `vault` → PIN → `/vault/:id/release`.
+- Đây cũng là checklist để chạy tay cùng FE trên môi trường deploy.
 
-```ts
-// THÊM @Public() vào method guide
-@Public()
-@Get('help/scam-guide')
-guide(@Query() q: ScamGuideQueryDto) {
-  return this.reports.guide(q.type);
-}
-```
+### B3 · P0 · Kịch bản demo cố định
+- Chốt 4–5 kịch bản (người nhận, số tiền, nội dung, ảnh) và ghi vào `docs/KICH_BAN_DEMO.md`; kiểm từng kịch bản ra đúng mức rủi ro mong muốn.
+- Đặt cache AI dùng chung giữa các phiên cho kịch bản demo (xem A2) hoặc bỏ `userId` khỏi khoá cache của `explain-risk`.
 
-**Tác động:** Frontend không thể hiển thị hướng dẫn chống lừa đảo cho user chưa đăng nhập.
+### B4 · P0 · Sạch lint trước khi đóng băng
+- `src/assistant/assistant.service.ts:208` sai định dạng prettier (đoạn trả lời dự phòng "tiền ăn"): chạy `pnpm lint`.
+- `test/helpers/test-app.ts` và các file test cũ còn nhiều lỗi `no-unsafe-*` (không chặn build); sửa nếu còn thời gian.
 
-**Test liên quan:** `test/reports/reports.e2e-spec.ts` — "thiếu token → 401 (BUG-05)"
+### B5 · P1 · Trả `categorySource` cho FE
+- `GET /transactions` chưa trả `categorySource` (`rule` / `ai` / `user`), nên FE không hiện được nhãn "AI đã phân loại" — điểm cộng khi demo luồng A. Thêm vào DTO và `API.md`.
 
----
+### B6 · P1 · Luật nội dung "hối thúc, đe doạ"
+- Tin nhắn giả VNeID ("tài khoản sắp bị khoá", "cập nhật ngay", "hạn chót 24h") mới ra `medium` (60). Thêm dấu hiệu hối thúc (`hạn chót`, `trong 24h`, `ngay lập tức`, `sẽ bị khoá`…) để kịch bản này lên `high`. Có test cho cả trường hợp không được bắt nhầm (thông báo thật của ngân hàng).
 
-## Tổng hợp fix cho `src/common/app-error.ts`
-
-Thêm 3 entry vào `ErrorCode`:
-
-```ts
-export const ErrorCode = {
-  // ... các entry hiện có ...
-  ALREADY_REPORTED: 409,
-  ALREADY_RELEASED: 409,
-  UNSUPPORTED_MEDIA: 415,
-} as const;
-```
-
----
-
-## Ghi chú thêm
-
-### `notifications.service.ts` — `createdAt` map từ `sendAt`
-
-**Vị trí:** `src/notifications/notifications.service.ts` — `toNotificationDto`
-
-```ts
-createdAt: toVNIso(n.sendAt),  // ← dùng sendAt, không phải createdAt
-```
-
-Field `createdAt` trong `NotificationDto` thực ra là thời điểm gửi (`sendAt`), không phải thời điểm tạo bản ghi. Cần confirm với team đây là design choice hay bug.
+### B7 · P2 · Linh tinh
+- `notifications.service.ts`: `createdAt` trả về đang lấy từ `sendAt` (thời điểm gửi, không phải lúc tạo). Chốt với FE là cố ý hay sửa.
+- Swagger `/docs` đang mở công khai: giữ cho ban giám khảo xem, hoặc tắt khi `NODE_ENV=production`.
+- DB dev đang có ~414 tài khoản do test cũ tạo. Không cần xoá tay: cron mỗi giờ trong `auth.service.ts` tự xoá tài khoản dùng thử quá 24 h khi backend chạy. Test e2e giờ chạy trên DB riêng `khoanda_test` nên không phình thêm.
 
 ---
 
-## Trạng thái test
+## Đã xong (24–27/11)
 
-| Module        | File                                             | Trạng thái                      |
-| ------------- | ------------------------------------------------ | --------------------------------- |
-| auth          | `test/auth/auth.e2e-spec.ts`                   | ✅ 14/14 PASS                     |
-| auth PIN      | `test/auth/pin.e2e-spec.ts`                    | Chưa chạy                       |
-| transactions  | `test/transactions/transactions.e2e-spec.ts`   | ✅ 15/15 PASS (BUG-01 che khuất) |
-| wallet        | `test/wallet/wallet.e2e-spec.ts`               | Chưa chạy                       |
-| transfers     | `test/transfers/transfers.e2e-spec.ts`         | Chưa chạy                       |
-| vault         | `test/vault/vault.e2e-spec.ts`                 | Chưa chạy                       |
-| insights      | `test/insights/insights.e2e-spec.ts`           | Chưa chạy                       |
-| assistant     | `test/assistant/assistant.e2e-spec.ts`         | Chưa chạy                       |
-| reports       | `test/reports/reports.e2e-spec.ts`             | Chưa chạy (BUG-02 sẽ fail)     |
-| notifications | `test/notifications/notifications.e2e-spec.ts` | Chưa chạy                       |
-| risk (unit)   | `test/risk/risk.rules.spec.ts`                 | Chưa chạy                       |
+| Phần | Việc |
+|---|---|
+| AI | 7 endpoint chạy Gemini; RAG 100 thủ đoạn; fine-tune `khoanda-classify` 94,2% (gốc 81,1%, Gemini 95,3%) + báo cáo; `extract` trả `text`, `links[]`, `summary` |
+| BE | Dockerfile + entrypoint migrate/seed; middleware rate limit + log; AI phân loại lại giao dịch luật không bắt được; `POST /link-check` (lần theo link, chống SSRF từng bước); `/quick-check` tách và chấm link trong chữ/ảnh; luật link mới, `ACCOUNT_ALERT`, thêm 12 ngân hàng/ví; tài khoản bị ≥ 3 người báo cáo +15 điểm; test e2e chạy trên DB riêng |
+| Test | BE 94 unit + 177 e2e, AI 95 test, đều qua |
+
+## Lỗi cũ đã sửa
+
+| Mã | Lỗi | Trạng thái |
+|---|---|---|
+| BUG-01 | `PATCH /transactions/:id/category` dùng `@Query('id')` thay vì `@Param('id')` | ✅ Đã sửa |
+| BUG-02 | Thiếu `ALREADY_REPORTED` trong `ErrorCode` → 500 | ✅ Đã sửa |
+| BUG-03 | Thiếu `ALREADY_RELEASED` → 500 | ✅ Đã sửa |
+| BUG-04 | Thiếu `UNSUPPORTED_MEDIA` → 500 | ✅ Đã sửa |
+| BUG-05 | `GET /help/scam-guide` thiếu `@Public()` | ✅ Đã sửa (PR #9) |
