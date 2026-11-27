@@ -1,5 +1,7 @@
+import { useState } from 'react';
 import { Link } from 'react-router-dom';
 import FeatureScreen from '../components/FeatureScreen.jsx';
+import { chatAssistant } from '../api.js';
 
 // ---- Small building blocks shared by the feature screens --------------------
 
@@ -248,43 +250,96 @@ export function F3Budget() {
 // ---- F4 · Hỏi trợ lý -------------------------------------------------------
 
 export function F4Assistant() {
+  const [messages, setMessages] = useState([]);
+  const [input, setInput] = useState('');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState('');
+
+  async function sendMessage(event, suggestedMessage) {
+    event?.preventDefault();
+    const message = (suggestedMessage ?? input).trim();
+    if (!message || loading) return;
+
+    const history = messages.map(({ role, content }) => ({ role, content }));
+    setMessages((current) => [...current, { role: 'user', content: message }]);
+    setInput('');
+    setError('');
+    setLoading(true);
+
+    try {
+      const result = await chatAssistant(message, history);
+      setMessages((current) => [
+        ...current,
+        { role: 'assistant', content: result.reply, aiUsed: result.aiUsed },
+      ]);
+    } catch (err) {
+      setError(err.message || 'Không gửi được câu hỏi. Bạn thử lại nhé.');
+    } finally {
+      setLoading(false);
+    }
+  }
+
   return (
     <FeatureScreen title="Hỏi trợ lý" subtitle="KHOANDA · Dựa trên dữ liệu của bạn" active="home">
-      <div className="flex flex-1 flex-col gap-2.5">
+      <div className="flex flex-col gap-2.5">
         <Card tone="lav" className="text-[12px] text-brand">
           ✧ Tôi có thể giúp bạn hiểu chi tiêu, lập kế hoạch và nhận diện dấu hiệu rủi ro.
         </Card>
-        <div className="rounded-2xl bg-brand p-3.5 text-[15px] font-semibold text-white">
-          Tháng này tôi có thể tiết kiệm thêm 1.000.000 đ không?
-        </div>
+        {messages.length === 0 && (
+          <button
+            type="button"
+            onClick={(event) => sendMessage(event, 'Tháng này tiền ăn của mình bao nhiêu?')}
+            className="rounded-xl bg-lav p-[13px] text-left text-[13px] font-bold text-brand"
+          >
+            Tháng này tiền ăn của mình bao nhiêu?
+          </button>
+        )}
 
-        <div className="flex flex-col gap-2.5 rounded-2xl bg-lav p-4">
-          <div className="flex items-center justify-between text-[12px] font-semibold text-brand">
-            <span>✧ KHOANDA</span>
-            <span className="font-bold text-ink">Vừa xong</span>
+        {messages.map((message, index) => (
+          <div
+            key={`${message.role}-${index}`}
+            className={`max-w-[92%] rounded-2xl p-3.5 text-[14px] ${
+              message.role === 'user'
+                ? 'self-end bg-brand font-semibold text-white'
+                : 'self-start bg-lav text-ink'
+            }`}
+          >
+            {message.role === 'assistant' && (
+              <p className="mb-1 text-[11px] font-bold text-brand">✧ KHOANDA</p>
+            )}
+            <p className="whitespace-pre-wrap">{message.content}</p>
+            {message.role === 'assistant' && message.aiUsed === false && (
+              <p className="mt-2 text-[10px] text-muted">Câu trả lời dự phòng · AI chưa kết nối</p>
+            )}
           </div>
-          <p className="text-[19px] font-bold text-ink">Có thể, nếu bạn điều chỉnh một chút.</p>
-          <p className="text-[14px] text-ink">
-            Với thu nhập 18.000.000 đ và ngân sách 12.000.000 đ, bạn đang dự kiến dư 6.000.000 đ trong tháng này.
-          </p>
-          <div className="flex flex-col gap-2 rounded-2xl bg-white p-3 text-[13px] font-semibold text-ink">
-            <p>01 &nbsp;Giảm ăn ngoài 500.000 đ</p>
-            <p>02 &nbsp;Hoãn mua sắm 500.000 đ</p>
-          </div>
-          <p className="text-[14px] text-ink">
-            Bạn muốn tôi tạo mục tiêu tiết kiệm thêm 1.000.000 đ cho tháng này không?
-          </p>
-          <p className="text-[10px] text-muted">Nguồn: Giao dịch & ngân sách tháng 06</p>
-        </div>
+        ))}
 
-        <Button variant="secondary">Tạo mục tiêu 1.000.000 đ</Button>
-        <div className="rounded-xl bg-lav p-[13px] text-center text-[14px] font-bold text-brand">
-          Tôi chi nhiều nhất ở đâu?
-        </div>
-        <div className="flex items-center justify-between rounded-2xl bg-soft p-[13px] text-[13px] font-semibold text-muted">
-          <span>Hỏi KHOANDA điều bạn muốn…</span>
-          <span className="font-bold">↑</span>
-        </div>
+        {loading && <p className="self-start text-[12px] text-muted">KHOANDA đang trả lời…</p>}
+        {error && (
+          <p role="alert" className="rounded-xl bg-blush p-3 text-[12px] text-danger">
+            {error}
+          </p>
+        )}
+
+        <form onSubmit={sendMessage} className="flex items-center gap-2 rounded-2xl bg-soft p-2">
+          <input
+            value={input}
+            onChange={(event) => setInput(event.target.value)}
+            disabled={loading}
+            maxLength={1000}
+            aria-label="Câu hỏi cho KHOANDA"
+            placeholder="Hỏi KHOANDA điều bạn muốn…"
+            className="min-w-0 flex-1 bg-transparent p-2 text-[13px] text-ink outline-none placeholder:text-muted disabled:opacity-60"
+          />
+          <button
+            type="submit"
+            disabled={loading || !input.trim()}
+            aria-label="Gửi câu hỏi"
+            className="rounded-xl bg-brand px-4 py-2 text-[14px] font-bold text-white disabled:opacity-50"
+          >
+            {loading ? '…' : '↑'}
+          </button>
+        </form>
         <p className="text-[10px] text-muted">AI có thể nhầm. Hãy kiểm tra trước khi quyết định.</p>
       </div>
     </FeatureScreen>

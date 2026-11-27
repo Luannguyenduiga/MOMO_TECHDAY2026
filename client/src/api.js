@@ -41,6 +41,12 @@ export const getWallet = () => authed('/wallet');
 export const getTransactions = (month) =>
   authed(`/transactions${month ? `?month=${month}` : ''}`);
 
+export const chatAssistant = (message, history = []) =>
+  authed('/assistant/chat', {
+    method: 'POST',
+    body: JSON.stringify({ message, history }),
+  });
+
 // FormData gồm: image (File), kind (invitation | payment_page | transaction_history)
 export const uploadQuickCheck = (form) =>
   authed('/quick-check', { method: 'POST', body: form });

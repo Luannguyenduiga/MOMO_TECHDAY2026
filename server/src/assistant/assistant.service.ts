@@ -204,6 +204,13 @@ export function fallbackReply(message: string, c: ChatContext): string {
     return `Các khoản chi định kỳ hằng tháng: ${list}.`;
   }
 
+  if (/tien an|an uong|an ngoai|chi an/.test(q)) {
+    const food = c.thisMonth.byCategory.find((item) => item.category === 'food');
+    return food
+      ? `Tháng này bạn đã chi ${formatVnd(food.amount)} cho ăn uống.`
+      : 'Tháng này mình chưa thấy khoản chi ăn uống nào trong dữ liệu.';
+  }
+
   if (/nhieu nhat|vao dau|cho gi/.test(q)) {
     const top = c.thisMonth.byCategory[0];
     if (!top) return 'Tháng này bạn chưa có khoản chi nào.';
