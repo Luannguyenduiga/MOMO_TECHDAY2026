@@ -18,6 +18,10 @@ def make_settings(**overrides: Any) -> Settings:
         "ai_api_key1": "",  # config.py nạp .env bằng load_dotenv: không để key thật lọt vào test
         "fallback_ai_base_url": "",
         "fallback_ai_model": "",
+        # Cố định cache, không phụ thuộc CACHE_* trong .env thật
+        "cache_enabled": True,
+        "cache_ttl_seconds": 86_400,
+        "cache_max_items": 500,
     }
     values.update(overrides)
     # _env_file=None: test không đọc ai-service/.env thật

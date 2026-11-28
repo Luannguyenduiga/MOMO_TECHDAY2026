@@ -57,6 +57,11 @@ class Settings(BaseSettings):
     rag_match_min_score: float = 0.55
     rag_embed_timeout_seconds: float = 0.8
 
+    # Cache settings
+    cache_ttl_seconds: int = int(os.getenv("CACHE_TTL_SECONDS", 86400))  # 1 ngày
+    cache_max_items: int = int(os.getenv("CACHE_MAX_ITEMS", 500))
+    cache_enabled: bool = os.getenv("CACHE_ENABLED", "true").lower() == "true"
+
     @property
     def has_fallback(self) -> bool:
         return bool(self.fallback_ai_base_url and self.fallback_ai_model)
