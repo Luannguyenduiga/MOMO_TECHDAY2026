@@ -26,7 +26,7 @@ export default function Explore() {
       icon={bell}
       active="home"
     >
-      <section className="rounded-2xl bg-brand p-4">
+      <section className="rounded-2xl bg-mauve p-4">
         <p className="text-[10px] font-bold text-[#e8dff4]">TÀI CHÍNH THÔNG MINH</p>
         <p className="mt-1 text-[21px] font-bold text-white">Quản lý tiền. Giữ bình an.</p>
         <p className="mt-1 text-[12px] text-white">

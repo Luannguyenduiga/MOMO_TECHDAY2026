@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Phone, { StatusBar } from '../components/Phone.jsx';
 import BottomNav from '../components/BottomNav.jsx';
-import { getNotifications, getTransactions, getWallet } from '../api.js';
-import avatarProfile from '../assets/figma/avatar-profile.png';
+import { getMe, getNotifications, getTransactions, getWallet } from '../api.js';
+import Avatar from '../components/Avatar.jsx';
+import { CATEGORY_NAME, loadWeeks } from '../weekly.js';
 import bell from '../assets/figma/bell.svg';
 import cardUnion from '../assets/figma/card-union.svg';
 import actionTransfer from '../assets/figma/action-transfer.svg';
@@ -61,6 +62,19 @@ function useHomeData() {
 export default function Home() {
   const { wallet, transactions, error, loading } = useHomeData();
   const [showBalance, setShowBalance] = useState(false);
+  const [week, setWeek] = useState(null);
+  useEffect(() => {
+    loadWeeks().then(setWeek).catch(() => setWeek(null));
+  }, []);
+  // Nhóm thay đổi nhiều nhất so với tuần trước (theo số tiền)
+  const driver = week?.categories
+    .map((c) => ({ ...c, diff: c.amount - c.prevAmount }))
+    .filter((c) => c.diff !== 0)
+    .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
+  const [me, setMe] = useState(null);
+  useEffect(() => {
+    getMe().then(setMe).catch(() => setMe(null));
+  }, []);
   const [bellOpen, setBellOpen] = useState(false);
   const [notifs, setNotifs] = useState(null);
 
@@ -81,7 +95,7 @@ export default function Home() {
           <div className="absolute -top-10 left-1/2 h-[170px] w-[420px] -translate-x-1/2 rounded-[50%] bg-[#e9e0f5]" />
           <div className="absolute left-[22px] top-[26px]">
             <h1 className="text-[22px] font-bold leading-[normal] tracking-[-0.44px] text-[#333]">
-              Hi Shehan
+              Hi {me?.name ? me.name.trim().split(/\s+/).pop() : '…'}
             </h1>
             <p className="mt-1 text-[12px] leading-[normal] text-mauve">
               Invest Smarter, Not Harder.
@@ -101,7 +115,7 @@ export default function Home() {
             aria-label="Hồ sơ và cài đặt"
             className="absolute right-[22px] top-[26px] size-[46px] rounded-full"
           >
-            <img src={avatarProfile} alt="" className="size-full rounded-full" />
+            <Avatar name={me?.name} seed={me?.id} size={46} />
           </Link>
         </section>
 
@@ -192,13 +206,26 @@ export default function Home() {
             to="/f/2"
             className="mt-3 flex flex-col gap-1 rounded-2xl bg-lav p-4"
           >
-            {/* Dữ liệu mẫu, chưa lấy từ API */}
-            <p className="text-[14px] font-semibold text-ink">
-              Bạn đã chi 2.140.000 đ, ít hơn tuần trước 320.000 đ (13%).
-            </p>
-            <p className="text-[12px] text-muted">
-              Khoản giảm chủ yếu đến từ ăn ngoài.
-            </p>
+            {week ? (
+              <>
+                <p className="text-[14px] font-semibold text-ink">
+                  Bạn đã chi {vnd.format(week.total)} đ
+                  {week.prevTotal > 0
+                    ? `, ${week.total < week.prevTotal ? 'ít' : 'nhiều'} hơn tuần trước ${vnd.format(
+                        Math.abs(week.total - week.prevTotal),
+                      )} đ (${Math.abs(week.changePct)}%).`
+                    : '.'}
+                </p>
+                {driver && (
+                  <p className="text-[12px] text-muted">
+                    {CATEGORY_NAME[driver.category] ?? driver.category}{' '}
+                    {driver.diff < 0 ? 'giảm' : 'tăng'} {vnd.format(Math.abs(driver.diff))} đ so với tuần trước.
+                  </p>
+                )}
+              </>
+            ) : (
+              <p className="text-[12px] text-muted">Đang tổng kết…</p>
+            )}
           </Link>
         </section>
 
@@ -208,9 +235,9 @@ export default function Home() {
             <h2 className="text-[21px] font-semibold tracking-[-0.42px] text-[rgba(51,51,51,0.94)]">
               Transaction
             </h2>
-            <a href="#" className="text-[11px] font-semibold text-mauve">
+            <Link to="/f/1" className="text-[11px] font-semibold text-mauve">
               See all
-            </a>
+            </Link>
           </div>
           {error && (
             <p className="mt-3 rounded-[10px] bg-blush p-[15px] text-[12px] text-[#eb6055]">

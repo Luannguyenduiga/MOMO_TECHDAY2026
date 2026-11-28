@@ -91,7 +91,7 @@ export default function UploadStatement() {
             type="button"
             onClick={() => setKind(k.value)}
             className={`flex-1 rounded-xl p-[11px] text-[13px] font-bold ${
-              kind === k.value ? 'bg-brand text-white' : 'bg-lav text-brand'
+              kind === k.value ? 'bg-mauve text-white' : 'bg-lav text-brand'
             }`}
           >
             {k.label}
@@ -127,7 +127,7 @@ export default function UploadStatement() {
         type="button"
         onClick={submit}
         disabled={!file || status === 'uploading'}
-        className="rounded-xl bg-brand p-[13px] text-[14px] font-bold text-white disabled:opacity-50"
+        className="rounded-xl bg-mauve p-[13px] text-[14px] font-bold text-white disabled:opacity-50"
       >
         {status === 'uploading' ? 'Đang phân tích…' : 'Gửi và phân tích'}
       </button>

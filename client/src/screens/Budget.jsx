@@ -69,7 +69,7 @@ export function F3Budget() {
 
   return (
     <FeatureScreen title="Ngân sách & mục tiêu" subtitle="Từng bước đến điều bạn muốn." active="chart">
-      <div className="flex flex-col gap-1.5 rounded-2xl bg-brand p-4 text-white">
+      <div className="flex flex-col gap-1.5 rounded-2xl bg-mauve p-4 text-white">
         <div className="flex items-center justify-between text-[10px] font-semibold">
           <span>NGÂN SÁCH THÁNG {data?.month ?? '…'}</span>
           <button type="button" onClick={openEditor} className="font-bold">
@@ -102,7 +102,7 @@ export function F3Budget() {
           <button
             type="submit"
             disabled={busy}
-            className="rounded-xl bg-brand p-[13px] text-[14px] font-bold text-white disabled:opacity-50"
+            className="rounded-xl bg-mauve p-[13px] text-[14px] font-bold text-white disabled:opacity-50"
           >
             {busy ? 'Đang lưu…' : 'Lưu ngân sách'}
           </button>

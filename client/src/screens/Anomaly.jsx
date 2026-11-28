@@ -87,7 +87,7 @@ export function F6Anomaly() {
 
       {r.scamMatch && <p className="text-[13px] font-bold text-ink">Giống kịch bản: {r.scamMatch.title}</p>}
 
-      <Link to="/f/5" className="rounded-xl bg-brand p-[13px] text-center text-[14px] font-bold text-white">
+      <Link to="/f/5" className="rounded-xl bg-mauve p-[13px] text-center text-[14px] font-bold text-white">
         Xử lý giao dịch này
       </Link>
       <p className="text-[10px] text-muted">Đánh giá từ dữ liệu giao dịch và thói quen của bạn. AI có thể nhầm.</p>

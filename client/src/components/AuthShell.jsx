@@ -25,7 +25,7 @@ export const inputClass =
   'w-full rounded-xl bg-soft p-3 text-[14px] text-ink outline-none ring-brand focus:ring-2';
 
 export const primaryButtonClass =
-  'w-full rounded-xl bg-brand p-[13px] text-center text-[14px] font-bold text-white disabled:opacity-50';
+  'w-full rounded-xl bg-mauve p-[13px] text-center text-[14px] font-bold text-white disabled:opacity-50';
 
 export function Field({ label, children }) {
   return (

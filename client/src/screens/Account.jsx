@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 import { startRegistration } from '@simplewebauthn/browser';
 import AuthShell, { ErrorText, Field, inputClass, primaryButtonClass } from '../components/AuthShell.jsx';
+import Avatar from '../components/Avatar.jsx';
 import {
   getMe,
   getNotifications,
@@ -38,6 +39,13 @@ export function ProfileScreen() {
   return (
     <AuthShell title="Hồ sơ / Cài đặt" subtitle={me ? `${me.name} · ${me.email}` : 'Đang tải…'} onBack={() => navigate('/home')}>
       <ErrorText>{error}</ErrorText>
+      <div className="flex items-center gap-3.5 rounded-2xl bg-lav p-4">
+        <Avatar name={me?.name} seed={me?.id} size={64} />
+        <div className="flex min-w-0 flex-col gap-0.5">
+          <span className="truncate text-[16px] font-bold text-ink">{me?.name ?? 'Đang tải…'}</span>
+          <span className="truncate text-[12px] text-muted">{me?.email}</span>
+        </div>
+      </div>
       <div className="flex flex-col gap-2.5">
         {rows.map((r) => (
           <Link key={r.to} to={r.to} className="flex items-center justify-between rounded-2xl bg-lav p-4">
@@ -249,7 +257,7 @@ export function NotificationsScreen() {
           >
             <div className="flex items-center justify-between">
               <span className="text-[14px] font-semibold text-ink">{n.title}</span>
-              {!n.read && <span className="size-2 rounded-full bg-brand" aria-label="Chưa đọc" />}
+              {!n.read && <span className="size-2 rounded-full bg-mauve" aria-label="Chưa đọc" />}
             </div>
             <span className="text-[12px] text-muted">{n.body}</span>
             <span className="text-[10px] text-muted">{timeFormat.format(new Date(n.createdAt))}</span>

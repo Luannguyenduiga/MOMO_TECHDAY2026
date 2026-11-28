@@ -2,6 +2,7 @@ import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import FeatureScreen from '../components/FeatureScreen.jsx';
 import { saveLastCheck } from '../lastCheck.js';
+import { dm, loadWeeks } from '../weekly.js';
 import { canUseFaceId, faceIdToken } from '../webauthn.js';
 import {
   actOnTransfer,
@@ -313,7 +314,7 @@ function Card({ tone = 'soft', className = '', children }) {
   const tones = {
     soft: 'bg-soft',
     lav: 'bg-lav',
-    brand: 'bg-brand text-white',
+    brand: 'bg-mauve text-white',
     blush: 'bg-blush',
     amber: 'bg-amber',
   };
@@ -354,7 +355,7 @@ function Segmented({ items, active = 0, onChange }) {
             aria-selected={i === active}
             onClick={() => onChange(i)}
             className={`flex-1 rounded-[9px] py-[7px] text-center text-[12px] ${
-              i === active ? 'bg-brand font-bold text-white' : 'text-muted'
+              i === active ? 'bg-mauve font-bold text-white' : 'text-muted'
             }`}
           >
             {label}
@@ -363,7 +364,7 @@ function Segmented({ items, active = 0, onChange }) {
           <div
             key={label}
             className={`flex-1 rounded-[9px] py-[7px] text-center text-[12px] ${
-              i === active ? 'bg-brand font-bold text-white' : 'text-muted'
+              i === active ? 'bg-mauve font-bold text-white' : 'text-muted'
             }`}
           >
             {label}
@@ -377,7 +378,7 @@ function Segmented({ items, active = 0, onChange }) {
 // Không có onClick/type thì render <div> (để lồng được trong <Link>).
 function Button({ variant = 'primary', className = '', children, onClick, type, disabled }) {
   const styles = {
-    primary: 'bg-brand text-white',
+    primary: 'bg-mauve text-white',
     secondary: 'bg-lav text-brand',
     ghost: 'bg-white text-brand',
     danger: 'bg-danger text-white',
@@ -473,7 +474,7 @@ export function F1Ledger() {
 
   return (
     <FeatureScreen title="Sổ chi tiêu" subtitle="AI ghi chép, bạn chủ động." active="wallet">
-      <div className="rounded-2xl bg-brand p-4 text-white">
+      <div className="rounded-2xl bg-mauve p-4 text-white">
         <div className="flex items-center justify-between text-[11px] font-semibold">
           <span>
             THÁNG {m} / {y}
@@ -555,76 +556,128 @@ export function F1Ledger() {
 
 // ---- F2 · Tổng kết bằng lời ------------------------------------------------
 
-function prevMonth(month) {
-  const [y, m] = month.split('-').map(Number);
-  const d = new Date(Date.UTC(y, m - 2, 1));
-  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+
+// ---- F2 · Tổng kết ---------------------------------------------------------
+
+
+function WeekView({ data, loading }) {
+  if (loading || !data) return null;
+  const max = Math.max(1, ...data.days.map((d) => d.amount));
+  const topIndex = data.days.reduce((best, d, i) => (d.amount > data.days[best].amount ? i : best), 0);
+  const diff = data.total - data.prevTotal;
+  return (
+    <>
+      <div className="flex flex-col gap-2.5 rounded-2xl bg-lav p-[18px]">
+        <p className="text-[10px] font-bold text-brand">
+          {dm(data.start)} – {dm(data.end)}
+        </p>
+        <p className="text-[18px] font-bold leading-[1.35] text-ink">Bạn đã chi {money(data.total)} trong tuần này.</p>
+        <p className="text-[13px] text-brand">
+          {data.prevTotal > 0
+            ? `${diff < 0 ? 'Ít hơn' : 'Nhiều hơn'} tuần trước ${money(Math.abs(diff))} (${Math.abs(data.changePct)}%).`
+            : 'Chưa có dữ liệu tuần trước để so sánh.'}
+        </p>
+
+        {/* Biểu đồ cột theo ngày; cột cao nhất được tô đậm */}
+        <div className="mt-2 flex h-[150px] items-end justify-between gap-1.5 rounded-xl bg-white p-3">
+          {data.days.map((d, i) => (
+            <div key={d.date} className="flex h-full flex-1 flex-col items-center justify-end gap-1">
+              <span className="text-[8px] font-bold text-ink">
+                {d.amount > 0 ? `${Math.round(d.amount / 1000)}k` : ''}
+              </span>
+              <div
+                className={`w-full rounded-t-lg ${i === topIndex && d.amount > 0 ? 'bg-mauve' : 'bg-[#c7b8dd]'}`}
+                style={{ height: `${d.amount > 0 ? Math.max(6, (d.amount / max) * 100) : 2}%` }}
+              />
+              <span className="text-[10px] text-muted">{d.label}</span>
+            </div>
+          ))}
+        </div>
+      </div>
+
+      <table className="w-full border-collapse text-[11px]">
+        <thead>
+          <tr className="text-left text-[10px] text-muted">
+            <th className="py-1 font-semibold">Ngày</th>
+            <th className="py-1 text-right font-semibold">Chi</th>
+            <th className="py-1 text-right font-semibold">Giao dịch</th>
+          </tr>
+        </thead>
+        <tbody>
+          {data.days.map((d) => (
+            <tr key={d.date} className="border-t border-white/70">
+              <td className="py-1.5 font-semibold text-ink">
+                {d.label} · {dm(d.date)}
+              </td>
+              <td className="py-1.5 text-right font-bold text-ink">{vnd.format(d.amount)}</td>
+              <td className="py-1.5 text-right text-ink">{d.count}</td>
+            </tr>
+          ))}
+          <tr className="border-t border-brand/30 font-bold text-ink">
+            <td className="py-1.5">Tổng tuần</td>
+            <td className="py-1.5 text-right">{vnd.format(data.total)}</td>
+            <td className="py-1.5 text-right">{data.days.reduce((s, d) => s + d.count, 0)}</td>
+          </tr>
+        </tbody>
+      </table>
+    </>
+  );
 }
 
-export function F2Summary() {
-  const thisMonth = currentMonth();
-  const [tab, setTab] = useState(0);
-  const month = tab === 0 ? thisMonth : prevMonth(thisMonth);
-  const { data, error, loading } = useLoad(() => getMonthlyInsights(month), [month]);
-  const stats = data?.stats;
+function MonthView({ data, loading }) {
+  if (loading || !data) return null;
+  const stats = data.stats;
   const cats = stats?.byCategory ?? [];
   const max = Math.max(1, ...cats.map((c) => c.amount));
   // Nhóm giảm nhiều nhất và tăng nhiều nhất (bỏ nhóm không đổi)
   const down = cats.filter((c) => c.changePct < 0).sort((a, b) => a.changePct - b.changePct)[0];
   const up = cats.filter((c) => c.changePct > 0).sort((a, b) => b.changePct - a.changePct)[0];
-  const [y, m] = month.split('-');
-  const overBudget = stats && stats.budgetRemaining < 0;
+  const [y, m] = stats.month.split('-');
+  const overBudget = stats.budgetRemaining < 0;
 
   return (
-    <FeatureScreen title="Tổng kết của bạn" subtitle="Hiểu tiền của mình qua từng tháng." active="chart">
-      <Segmented items={['Tháng này', 'Tháng trước']} active={tab} onChange={setTab} />
-
-      {loading && <Loading>KHOANDA đang tổng kết…</Loading>}
-      <ErrorBox error={error} />
-
-      {stats && !loading && (
-        <div className="flex flex-col gap-2.5 rounded-2xl bg-lav p-[18px]">
-          <p className="text-[10px] font-bold text-brand">
-            THÁNG {m} / {y}
-          </p>
-          <p className="whitespace-pre-line text-[15px] leading-[1.45] text-ink">{data.summary}</p>
-          <div className="flex items-center justify-between text-[13px] text-brand">
-            <span className="font-semibold">Tổng chi</span>
-            <span className="font-bold">{money(stats.totalOut)}</span>
-          </div>
-          <div className="flex items-center justify-between text-[13px] text-brand">
-            <span className="font-semibold">Tổng thu</span>
-            <span className="font-bold">{money(stats.totalIn)}</span>
-          </div>
-          {stats.monthlyBudget > 0 && (
-            <>
-              <Progress
-                value={Math.min(100, Math.round((stats.totalOut / stats.monthlyBudget) * 100))}
-                color={overBudget ? 'bg-danger' : 'bg-brand'}
-              />
-              <p className={`text-[11px] ${overBudget ? 'text-danger' : 'text-muted'}`}>
-                {overBudget
-                  ? `Vượt ngân sách ${money(-stats.budgetRemaining)}`
-                  : `Còn ${money(stats.budgetRemaining)} / ngân sách ${money(stats.monthlyBudget)}`}
-              </p>
-            </>
-          )}
-          <div className="mt-1 flex flex-col gap-1.5">
-            {cats.map((c) => (
-              <div key={c.category} className="flex items-center gap-2 text-[11px]">
-                <span className="w-[78px] shrink-0 font-semibold">{CATEGORY[c.category] ?? c.category}</span>
-                <div className="h-2 flex-1 overflow-hidden rounded bg-white">
-                  <div className="h-full rounded bg-[#c7b8dd]" style={{ width: `${(c.amount / max) * 100}%` }} />
-                </div>
-                <span className="w-[72px] shrink-0 text-right font-bold">{vnd.format(c.amount)}</span>
-              </div>
-            ))}
-          </div>
-          {!data.aiUsed && <p className="text-[10px] text-muted">Tóm tắt dự phòng · AI chưa kết nối</p>}
+    <>
+      <div className="flex flex-col gap-2.5 rounded-2xl bg-lav p-[18px]">
+        <p className="text-[10px] font-bold text-brand">
+          THÁNG {m} / {y}
+        </p>
+        <p className="whitespace-pre-line text-[15px] leading-[1.45] text-ink">{data.summary}</p>
+        <div className="flex items-center justify-between text-[13px] text-brand">
+          <span className="font-semibold">Tổng chi</span>
+          <span className="font-bold">{money(stats.totalOut)}</span>
         </div>
-      )}
+        <div className="flex items-center justify-between text-[13px] text-brand">
+          <span className="font-semibold">Tổng thu</span>
+          <span className="font-bold">{money(stats.totalIn)}</span>
+        </div>
+        {stats.monthlyBudget > 0 && (
+          <>
+            <Progress
+              value={Math.min(100, Math.round((stats.totalOut / stats.monthlyBudget) * 100))}
+              color={overBudget ? 'bg-danger' : 'bg-mauve'}
+            />
+            <p className={`text-[11px] ${overBudget ? 'text-danger' : 'text-muted'}`}>
+              {overBudget
+                ? `Vượt ngân sách ${money(-stats.budgetRemaining)}`
+                : `Còn ${money(stats.budgetRemaining)} / ngân sách ${money(stats.monthlyBudget)}`}
+            </p>
+          </>
+        )}
+        <div className="mt-1 flex flex-col gap-1.5">
+          {cats.map((c) => (
+            <div key={c.category} className="flex items-center gap-2 text-[11px]">
+              <span className="w-[78px] shrink-0 font-semibold">{CATEGORY[c.category] ?? c.category}</span>
+              <div className="h-2 flex-1 overflow-hidden rounded bg-white">
+                <div className="h-full rounded bg-[#c7b8dd]" style={{ width: `${(c.amount / max) * 100}%` }} />
+              </div>
+              <span className="w-[72px] shrink-0 text-right font-bold">{vnd.format(c.amount)}</span>
+            </div>
+          ))}
+        </div>
+        {!data.aiUsed && <p className="text-[10px] text-muted">Tóm tắt dự phòng · AI chưa kết nối</p>}
+      </div>
 
-      {down && !loading && (
+      {down && (
         <Card tone="soft">
           <p className="text-[15px] font-bold text-ok">
             ↓ {CATEGORY[down.category] ?? down.category} giảm {Math.abs(down.changePct)}%
@@ -632,7 +685,7 @@ export function F2Summary() {
           <p className="text-[13px] text-muted">Tháng này chi {money(down.amount)} cho nhóm này.</p>
         </Card>
       )}
-      {up && !loading && (
+      {up && (
         <Card tone="blush">
           <p className="text-[15px] font-bold text-danger">
             ↗ {CATEGORY[up.category] ?? up.category} tăng {up.changePct}%
@@ -640,10 +693,32 @@ export function F2Summary() {
           <p className="text-[13px] text-muted">Tháng này chi {money(up.amount)} cho nhóm này.</p>
         </Card>
       )}
+    </>
+  );
+}
 
-      <Link to="/f/4" className="block">
-        <Button>Hỏi AI về tổng kết này</Button>
-      </Link>
+export function F2Summary() {
+  const [tab, setTab] = useState(0); // 0 = tuần này, 1 = tháng này
+  const thisMonth = currentMonth();
+  const week = useLoad(() => (tab === 0 ? loadWeeks() : Promise.resolve(null)), [tab]);
+  const monthly = useLoad(
+    () => (tab === 1 ? getMonthlyInsights(thisMonth) : Promise.resolve(null)),
+    [tab, thisMonth],
+  );
+  const active = tab === 0 ? week : monthly;
+
+  return (
+    <FeatureScreen title="Tổng kết của bạn" subtitle="Hiểu tiền của mình qua từng tuần và tháng." active="chart">
+      <Segmented items={['Tuần này', 'Tháng này']} active={tab} onChange={setTab} />
+
+      {active.loading && <Loading>KHOANDA đang tổng kết…</Loading>}
+      <ErrorBox error={active.error} />
+
+      {tab === 0 ? (
+        <WeekView data={week.data} loading={week.loading} />
+      ) : (
+        <MonthView data={monthly.data} loading={monthly.loading} />
+      )}
     </FeatureScreen>
   );
 }
@@ -704,7 +779,7 @@ export function F4Assistant() {
             key={`${message.role}-${index}`}
             className={`max-w-[92%] rounded-2xl p-3.5 text-[14px] ${
               message.role === 'user'
-                ? 'self-end bg-brand font-semibold text-white'
+                ? 'self-end bg-mauve font-semibold text-white'
                 : 'self-start bg-lav text-ink'
             }`}
           >
@@ -739,7 +814,7 @@ export function F4Assistant() {
             type="submit"
             disabled={loading || !input.trim()}
             aria-label="Gửi câu hỏi"
-            className="rounded-xl bg-brand px-4 py-2 text-[14px] font-bold text-white disabled:opacity-50"
+            className="rounded-xl bg-mauve px-4 py-2 text-[14px] font-bold text-white disabled:opacity-50"
           >
             {loading ? '…' : '↑'}
           </button>
@@ -1311,7 +1386,7 @@ export function F8ScamSupport() {
               onClick={() => setType(g.type)}
               aria-pressed={g.type === guide?.type}
               className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${
-                g.type === guide?.type ? 'bg-brand text-white' : 'bg-soft text-muted'
+                g.type === guide?.type ? 'bg-mauve text-white' : 'bg-soft text-muted'
               }`}
             >
               {g.type === 'general' ? 'Chung' : g.title}
@@ -1421,7 +1496,7 @@ export function F9DemoMode() {
   ];
   return (
     <FeatureScreen title="Trải nghiệm dùng thử" subtitle="Khám phá an toàn, không dùng tiền thật." active="home">
-      <div className="flex flex-col gap-1.5 rounded-2xl bg-brand p-4 text-white">
+      <div className="flex flex-col gap-1.5 rounded-2xl bg-mauve p-4 text-white">
         <p className="text-[10px] font-bold text-[#e8dff4]">CHỈ LÀ MÔ PHỎNG</p>
         <p className="text-[23px] font-bold">Thử trước, an tâm hơn.</p>
         <p className="text-[13px]">3 tháng giao dịch mẫu · 04–06/2026</p>
@@ -1588,7 +1663,7 @@ export function F10Vault() {
 
   return (
     <FeatureScreen title="Két an toàn" subtitle="Cho quyết định thêm thời gian." active="wallet">
-      <div className="flex flex-col gap-1.5 rounded-2xl bg-brand p-[18px] text-white">
+      <div className="flex flex-col gap-1.5 rounded-2xl bg-mauve p-[18px] text-white">
         <p className="text-[10px] font-bold text-[#e8dff4]">SỐ DƯ KÉT</p>
         <p className="text-[30px] font-bold">{wallet ? money(wallet.vaultBalance) : '—'}</p>
         <p className="text-[12px]">

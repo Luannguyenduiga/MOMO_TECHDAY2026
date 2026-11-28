@@ -42,7 +42,7 @@ export default function LandingPage() {
           </Link>
           <Link
             to="/register"
-            className="rounded-xl bg-brand py-3.5 text-center text-[16px] font-bold text-white shadow-[0_8px_20px_rgba(105,81,143,0.25)] transition hover:bg-[#5b4380]"
+            className="rounded-xl bg-mauve py-3.5 text-center text-[16px] font-bold text-white shadow-[0_8px_20px_rgba(105,81,143,0.25)] transition hover:bg-[#5b4380]"
           >
             Đăng ký
           </Link>
