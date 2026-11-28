@@ -10,7 +10,7 @@ import {
 import { TransactionsService } from './transactions.service';
 import { UpdateTransactionDto, TransactionDto } from './dto/transaction.dto';
 import { ApiBearerAuth, ApiOkResponse, ApiTags } from '@nestjs/swagger';
-import { type AuthUser, CurrentUser } from 'src/common/decorators';
+import { type AuthUser, CurrentUser } from '../common/decorators';
 
 @ApiBearerAuth()
 @ApiTags('transactions')

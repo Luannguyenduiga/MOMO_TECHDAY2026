@@ -2,8 +2,8 @@ import { Controller, Get } from '@nestjs/common';
 import { WalletService } from './wallet.service';
 import { GetWalletDto } from './dto/get-wallet.dto';
 import { ApiTags, ApiBearerAuth, ApiOkResponse } from '@nestjs/swagger';
-import { CurrentUser } from 'src/common/decorators';
-import type { AuthUser } from 'src/common/decorators';
+import { CurrentUser } from '../common/decorators';
+import type { AuthUser } from '../common/decorators';
 
 @ApiTags('wallet')
 @ApiBearerAuth()
