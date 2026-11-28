@@ -7,3 +7,13 @@
     @apply font-app text-ink antialiased;
   }
 }
+
+/* Thanh đếm ngược của popup nhắc kiểm tra người nhận (F5) */
+@keyframes confirm-countdown {
+  from {
+    width: 100%;
+  }
+  to {
+    width: 0%;
+  }
+}

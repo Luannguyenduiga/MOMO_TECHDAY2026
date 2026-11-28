@@ -3,7 +3,8 @@ import BottomNav from './BottomNav.jsx';
 import spark from '../assets/figma/spark.svg';
 
 // Shared layout for the feature screens: lavender header, scrollable body, bottom nav.
-export default function FeatureScreen({ title, subtitle, icon = spark, active = 'home', children }) {
+// `overlay`: popup phủ cả khung điện thoại (không cuộn theo nội dung).
+export default function FeatureScreen({ title, subtitle, icon = spark, active = 'home', overlay, children }) {
   return (
     <Phone>
       <StatusBar />
@@ -18,6 +19,7 @@ export default function FeatureScreen({ title, subtitle, icon = spark, active = 
         {children}
       </main>
       <BottomNav active={active} />
+      {overlay}
     </Phone>
   );
 }

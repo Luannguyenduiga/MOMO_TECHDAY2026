@@ -1,7 +1,238 @@
-import { useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { Link } from 'react-router-dom';
 import FeatureScreen from '../components/FeatureScreen.jsx';
-import { chatAssistant } from '../api.js';
+import {
+  actOnTransfer,
+  chatAssistant,
+  checkLink,
+  checkTransfer,
+  createReport,
+  depositVault,
+  getMe,
+  getMonthlyInsights,
+  getScamGuide,
+  getTransactions,
+  getVault,
+  getWallet,
+  releaseVault,
+  setPin,
+  updateTransactionCategory,
+  verifyPin,
+} from '../api.js';
+
+// ---- Dữ liệu & định dạng dùng chung ----------------------------------------
+
+const vnd = new Intl.NumberFormat('vi-VN');
+const money = (n) => `${vnd.format(n ?? 0)} đ`;
+
+const CATEGORY = {
+  food: 'Ăn uống',
+  shopping: 'Mua sắm',
+  bills: 'Hóa đơn',
+  transport: 'Đi lại',
+  family: 'Gia đình',
+  entertainment: 'Giải trí',
+  health: 'Sức khỏe',
+  transfer: 'Chuyển khoản',
+  other: 'Khác',
+};
+
+const BANKS = ['VCB', 'MB', 'TCB', 'BIDV', 'VTB', 'ACB', 'TPB', 'VPB', 'MOMO'];
+
+const RISK = {
+  high: { label: '! RỦI RO CAO', title: 'Khoan chuyển khoản này', box: 'bg-blush', tone: 'text-danger' },
+  medium: { label: '! CẦN CHÚ Ý', title: 'Dừng một nhịp đã nhé', box: 'bg-amber', tone: 'text-amber-ink' },
+  low: { label: '✓ RỦI RO THẤP', title: 'Chưa thấy dấu hiệu bất thường', box: 'bg-lav', tone: 'text-ok' },
+};
+
+// chuẩn hóa tên tài khoản ngân hàng
+const toAccountName = (s) =>
+  s.normalize('NFD').replace(/[\u0300-\u036f]/g, '').replace(/[đĐ]/g, 'D').toUpperCase();
+
+function currentMonth() {
+  // Tháng hiện tại theo giờ VN, dạng YYYY-MM
+  return new Intl.DateTimeFormat('en-CA', {
+    year: 'numeric',
+    month: '2-digit',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date());
+}
+
+function formatDateTime(iso) {
+  return new Intl.DateTimeFormat('vi-VN', {
+    day: '2-digit',
+    month: '2-digit',
+    hour: '2-digit',
+    minute: '2-digit',
+    timeZone: 'Asia/Ho_Chi_Minh',
+  }).format(new Date(iso));
+}
+
+// Gọi một API khi vào màn hình; reload() để tải lại.
+function useLoad(fn, deps = []) {
+  const [tick, setTick] = useState(0);
+  const key = JSON.stringify([...deps, tick]);
+  // state.key: lượt tải mà data/error thuộc về; khác key hiện tại nghĩa là đang tải
+  const [state, setState] = useState({ key: null, data: null, error: null });
+  useEffect(() => {
+    let cancelled = false;
+    fn()
+      .then((data) => !cancelled && setState({ key, data, error: null }))
+      .catch((error) => !cancelled && setState({ key, data: null, error }));
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [key]);
+  const loading = state.key !== key;
+  return {
+    data: state.data,
+    error: loading ? null : state.error,
+    loading,
+    reload: () => setTick((t) => t + 1),
+  };
+}
+
+function Loading({ children = 'Đang tải…' }) {
+  return <p className="text-[12px] text-muted">{children}</p>;
+}
+
+function ErrorBox({ error }) {
+  if (!error) return null;
+  return (
+    <p role="alert" className="rounded-xl bg-blush p-3 text-[12px] text-danger">
+      {typeof error === 'string' ? error : error.message || 'Có lỗi xảy ra, bạn thử lại nhé.'}
+    </p>
+  );
+}
+
+function Input({ label, ...props }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <Label>{label}</Label>
+      <input
+        {...props}
+        className="rounded-[10px] bg-soft p-3 text-[14px] font-semibold text-ink outline-none placeholder:font-normal placeholder:text-muted focus:ring-2 focus:ring-mauve"
+      />
+    </label>
+  );
+}
+
+function Select({ label, options, ...props }) {
+  return (
+    <label className="flex flex-col gap-1.5">
+      <Label>{label}</Label>
+      <select
+        {...props}
+        className="rounded-[10px] bg-soft p-3 text-[14px] font-semibold text-ink outline-none focus:ring-2 focus:ring-mauve"
+      >
+        {options.map(([value, text]) => (
+          <option key={value} value={value}>
+            {text}
+          </option>
+        ))}
+      </select>
+    </label>
+  );
+}
+
+// Danh sách lý do rủi ro: [{ code, message, evidence }]
+function Reasons({ reasons }) {
+  if (!reasons?.length) return null;
+  return (
+    <div className="flex flex-col gap-2.5">
+      {reasons.map((r, i) => (
+        <Card key={r.code ?? i} tone="soft" className="gap-[3px] p-[11px]">
+          <p className="text-[13px] font-bold text-ink">
+            {String(i + 1).padStart(2, '0')}  {r.message}
+          </p>
+          {r.evidence && <p className="text-[12px] text-muted">{r.evidence}</p>}
+        </Card>
+      ))}
+    </div>
+  );
+}
+
+// Nhập PIN 6 số để lấy webauthnToken (dùng thay Face ID). Chưa có PIN thì tạo trước.
+function PinCard({ purpose, title = 'Xác thực bằng PIN', onToken, onCancel }) {
+  const [hasPin, setHasPin] = useState(null);
+  const [pin, setPinValue] = useState('');
+  const [confirm, setConfirm] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    getMe()
+      .then((me) => setHasPin(me.hasPin))
+      .catch(setError);
+  }, []);
+
+  async function submit(e) {
+    e.preventDefault();
+    if (!/^\d{6}$/.test(pin)) return setError('PIN gồm đúng 6 chữ số');
+    if (hasPin === false && pin !== confirm) return setError('Hai lần nhập PIN chưa khớp');
+    setBusy(true);
+    setError(null);
+    try {
+      if (hasPin === false) {
+        await setPin(pin);
+        setHasPin(true);
+      }
+      const { webauthnToken } = await verifyPin(pin, purpose);
+      await onToken(webauthnToken);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const digits = (v) => v.replace(/\D/g, '').slice(0, 6);
+
+  return (
+    <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-lav p-4">
+      <p className="text-[15px] font-bold text-ink">{title}</p>
+      {hasPin === null && !error && <Loading />}
+      {hasPin === false && (
+        <p className="text-[12px] text-brand">Bạn chưa có PIN. Tạo PIN 6 số để dùng thay Face ID.</p>
+      )}
+      {hasPin !== null && (
+        <>
+          <Input
+            label={hasPin ? 'Mã PIN' : 'PIN mới'}
+            type="password"
+            inputMode="numeric"
+            autoComplete="off"
+            autoFocus
+            value={pin}
+            onChange={(e) => setPinValue(digits(e.target.value))}
+            placeholder="••••••"
+          />
+          {!hasPin && (
+            <Input
+              label="Nhập lại PIN"
+              type="password"
+              inputMode="numeric"
+              autoComplete="off"
+              value={confirm}
+              onChange={(e) => setConfirm(digits(e.target.value))}
+              placeholder="••••••"
+            />
+          )}
+        </>
+      )}
+      <ErrorBox error={error} />
+      <div className="flex gap-2.5">
+        <Button variant="ghost" type="button" onClick={onCancel} className="flex-1">
+          Huỷ
+        </Button>
+        <Button type="submit" disabled={busy || pin.length !== 6} className="flex-1">
+          {busy ? 'Đang xác thực…' : 'Xác nhận'}
+        </Button>
+      </div>
+    </form>
+  );
+}
 
 // ---- Small building blocks shared by the feature screens --------------------
 
@@ -38,32 +269,52 @@ function Progress({ value, color = 'bg-mauve' }) {
 }
 
 // Segmented control, e.g. "Tất cả | Chờ duyệt · 2 | Theo nhóm".
-function Segmented({ items, active = 0 }) {
+function Segmented({ items, active = 0, onChange }) {
   return (
-    <div className="flex gap-1 rounded-2xl bg-soft p-1">
-      {items.map((label, i) => (
-        <div
-          key={label}
-          className={`flex-1 rounded-[9px] py-[7px] text-center text-[12px] ${
-            i === active ? 'bg-brand font-bold text-white' : 'text-muted'
-          }`}
-        >
-          {label}
-        </div>
-      ))}
+    <div className="flex gap-1 rounded-2xl bg-soft p-1" role={onChange ? 'tablist' : undefined}>
+      {items.map((label, i) =>
+        onChange ? (
+          <button
+            key={label}
+            type="button"
+            role="tab"
+            aria-selected={i === active}
+            onClick={() => onChange(i)}
+            className={`flex-1 rounded-[9px] py-[7px] text-center text-[12px] ${
+              i === active ? 'bg-brand font-bold text-white' : 'text-muted'
+            }`}
+          >
+            {label}
+          </button>
+        ) : (
+          <div
+            key={label}
+            className={`flex-1 rounded-[9px] py-[7px] text-center text-[12px] ${
+              i === active ? 'bg-brand font-bold text-white' : 'text-muted'
+            }`}
+          >
+            {label}
+          </div>
+        ),
+      )}
     </div>
   );
 }
 
-function Button({ variant = 'primary', children }) {
-  const styles =
-    variant === 'primary'
-      ? 'bg-brand text-white'
-      : 'bg-lav text-brand';
+// Không có onClick/type thì render <div> (để lồng được trong <Link>).
+function Button({ variant = 'primary', className = '', children, onClick, type, disabled }) {
+  const styles = {
+    primary: 'bg-brand text-white',
+    secondary: 'bg-lav text-brand',
+    ghost: 'bg-white text-brand',
+    danger: 'bg-danger text-white',
+  }[variant];
+  const cls = `rounded-xl p-[13px] text-center text-[14px] font-bold disabled:opacity-50 ${styles} ${className}`;
+  if (!onClick && !type) return <div className={cls}>{children}</div>;
   return (
-    <div className={`rounded-xl p-[13px] text-center text-[14px] font-bold ${styles}`}>
+    <button type={type ?? 'button'} onClick={onClick} disabled={disabled} className={cls}>
       {children}
-    </div>
+    </button>
   );
 }
 
@@ -71,26 +322,97 @@ function Label({ children }) {
   return <p className="text-[11px] font-semibold text-muted">{children}</p>;
 }
 
-function Field({ label, value }) {
+// ---- F1 · Sổ chi tiêu tự động ----------------------------------------------
+
+function TxCard({ tx, onCategory }) {
+  const isOut = tx.type === 'out';
+  const [saving, setSaving] = useState(false);
+  const [error, setError] = useState(null);
+
+  async function change(e) {
+    setSaving(true);
+    setError(null);
+    try {
+      await onCategory(tx.id, e.target.value);
+    } catch (err) {
+      setError(err);
+    } finally {
+      setSaving(false);
+    }
+  }
+
   return (
-    <div className="flex flex-col gap-1.5">
-      <Label>{label}</Label>
-      <div className="rounded-[10px] bg-soft p-3 text-[14px] font-semibold text-ink">{value}</div>
-    </div>
+    <Card>
+      <Row
+        left={tx.counterparty?.name ?? tx.note ?? 'Giao dịch'}
+        right={`${isOut ? '−' : '+'}${money(tx.amount)}`}
+        rightClass={`font-bold ${isOut ? 'text-ink' : 'text-ok'}`}
+      />
+      <div className="flex items-center justify-between gap-2 text-[11px]">
+        <span className="truncate text-muted">
+          {formatDateTime(tx.createdAt)}
+          {tx.note ? ` · ${tx.note}` : ''}
+        </span>
+        <select
+          value={tx.category}
+          onChange={change}
+          disabled={saving}
+          aria-label="Đổi nhóm chi tiêu"
+          className="shrink-0 rounded-md bg-transparent font-semibold text-brand outline-none disabled:opacity-50"
+        >
+          {Object.entries(CATEGORY).map(([value, text]) => (
+            <option key={value} value={value}>
+              {text}
+            </option>
+          ))}
+        </select>
+      </div>
+      <ErrorBox error={error} />
+    </Card>
   );
 }
 
-// ---- F1 · Sổ chi tiêu tự động ----------------------------------------------
-
 export function F1Ledger() {
+  const month = currentMonth();
+  const [tab, setTab] = useState(0);
+  const [showAll, setShowAll] = useState(false);
+  const { data, error, loading } = useLoad(
+    () => Promise.all([getTransactions(month), getMonthlyInsights(month)]),
+    [month],
+  );
+  const [overrides, setOverrides] = useState({}); // id -> category sau khi người dùng đổi
+
+  const txs = (data?.[0] ?? []).map((t) => (overrides[t.id] ? { ...t, category: overrides[t.id] } : t));
+  const stats = data?.[1]?.stats;
+  const [y, m] = month.split('-');
+  const change = stats?.changeVsLastMonth;
+
+  async function onCategory(id, category) {
+    await updateTransactionCategory(id, category);
+    setOverrides((o) => ({ ...o, [id]: category }));
+  }
+
+  const groups = Object.entries(
+    txs
+      .filter((t) => t.type === 'out')
+      .reduce((acc, t) => ({ ...acc, [t.category]: (acc[t.category] ?? 0) + t.amount }), {}),
+  ).sort((a, b) => b[1] - a[1]);
+
   return (
     <FeatureScreen title="Sổ chi tiêu" subtitle="AI ghi chép, bạn chủ động." active="wallet">
       <div className="rounded-2xl bg-brand p-4 text-white">
         <div className="flex items-center justify-between text-[11px] font-semibold">
-          <span>THÁNG 06 / 2026</span>
+          <span>
+            THÁNG {m} / {y}
+          </span>
+          <span>{txs.length} giao dịch</span>
         </div>
-        <p className="mt-1 text-[29px] font-bold">8.450.000 đ</p>
-        <p className="mt-1 text-[12px] text-lav">↓ 12% so với tháng trước · Đã đồng bộ</p>
+        <p className="mt-1 text-[29px] font-bold">{stats ? money(stats.totalOut) : '—'}</p>
+        <p className="mt-1 text-[12px] text-lav">
+          {change == null
+            ? 'Tổng chi tháng này'
+            : `${change >= 0 ? '↑' : '↓'} ${Math.abs(change)}% so với tháng trước · Đã đồng bộ`}
+        </p>
       </div>
 
       <Link
@@ -108,28 +430,51 @@ export function F1Ledger() {
         <span>Soi hóa đơn / sao kê</span>
       </Link>
 
-      <Segmented items={['Tất cả', 'Chờ duyệt · 2', 'Theo nhóm']} />
+      <Segmented items={['Tất cả', 'Theo nhóm']} active={tab} onChange={setTab} />
 
-      <div className="flex items-center justify-between">
-        <h2 className="text-[15px] font-semibold">Giao dịch gần đây</h2>
-        <span className="text-[12px] font-bold">Xem tất cả</span>
-      </div>
+      {loading && <Loading>Đang tải giao dịch…</Loading>}
+      <ErrorBox error={error} />
 
-      <div className="flex flex-col gap-2">
-        {[
-          ['Ăn trưa · Cơm nhà', '−65.000 đ', 'Ăn uống · AI phân loại ✓'],
-          ['Grab · Di chuyển', '−42.000 đ', 'Đi lại · AI phân loại ✓'],
-          ['Siêu thị WinMart', '−385.000 đ', 'Mua sắm · Từ ảnh hóa đơn ✓'],
-        ].map(([name, amount, meta]) => (
-          <Card key={name}>
-            <Row left={name} right={amount} />
-            <p className="text-[11px] text-brand">{meta}</p>
-          </Card>
-        ))}
-      </div>
+      {!loading && !error && tab === 0 && (
+        <>
+          <div className="flex items-center justify-between">
+            <h2 className="text-[15px] font-semibold">Giao dịch gần đây</h2>
+            {txs.length > 5 && (
+              <button
+                type="button"
+                onClick={() => setShowAll((v) => !v)}
+                className="text-[12px] font-bold"
+              >
+                {showAll ? 'Thu gọn' : 'Xem tất cả'}
+              </button>
+            )}
+          </div>
+          {txs.length === 0 && <Loading>Tháng này chưa có giao dịch.</Loading>}
+          <div className="flex flex-col gap-2">
+            {(showAll ? txs : txs.slice(0, 5)).map((tx) => (
+              <TxCard key={tx.id} tx={tx} onCategory={onCategory} />
+            ))}
+          </div>
+        </>
+      )}
+
+      {!loading && !error && tab === 1 && (
+        <div className="flex flex-col gap-2.5">
+          {groups.length === 0 && <Loading>Tháng này chưa có khoản chi.</Loading>}
+          {groups.map(([cat, amount]) => (
+            <div key={cat} className="flex flex-col gap-1.5">
+              <div className="flex items-center justify-between text-[12px]">
+                <span className="font-semibold">{CATEGORY[cat] ?? cat}</span>
+                <span className="font-bold">{money(amount)}</span>
+              </div>
+              <Progress value={Math.round((amount / groups[0][1]) * 100)} />
+            </div>
+          ))}
+        </div>
+      )}
 
       <div className="rounded-2xl bg-lav p-3 text-[12px] text-brand">
-        ✓ AI đã phân loại 46/48 giao dịch. Bạn có thể đổi nhóm bất cứ lúc nào.
+        ✓ AI tự phân loại giao dịch. Bạn có thể đổi nhóm bất cứ lúc nào.
       </div>
     </FeatureScreen>
   );
@@ -137,47 +482,91 @@ export function F1Ledger() {
 
 // ---- F2 · Tổng kết bằng lời ------------------------------------------------
 
+function prevMonth(month) {
+  const [y, m] = month.split('-').map(Number);
+  const d = new Date(Date.UTC(y, m - 2, 1));
+  return `${d.getUTCFullYear()}-${String(d.getUTCMonth() + 1).padStart(2, '0')}`;
+}
+
 export function F2Summary() {
-  const bars = [28, 44, 34, 60, 48, 38, 24];
-  const days = ['T2', 'T3', 'T4', 'T5', 'T6', 'T7', 'CN'];
+  const thisMonth = currentMonth();
+  const [tab, setTab] = useState(0);
+  const month = tab === 0 ? thisMonth : prevMonth(thisMonth);
+  const { data, error, loading } = useLoad(() => getMonthlyInsights(month), [month]);
+  const stats = data?.stats;
+  const cats = stats?.byCategory ?? [];
+  const max = Math.max(1, ...cats.map((c) => c.amount));
+  // Nhóm giảm nhiều nhất và tăng nhiều nhất (bỏ nhóm không đổi)
+  const down = cats.filter((c) => c.changePct < 0).sort((a, b) => a.changePct - b.changePct)[0];
+  const up = cats.filter((c) => c.changePct > 0).sort((a, b) => b.changePct - a.changePct)[0];
+  const [y, m] = month.split('-');
+  const overBudget = stats && stats.budgetRemaining < 0;
+
   return (
-    <FeatureScreen title="Tổng kết của bạn" subtitle="Hiểu tiền của mình qua từng tuần." active="chart">
-      <Segmented items={['Tuần này', 'Tháng này']} />
+    <FeatureScreen title="Tổng kết của bạn" subtitle="Hiểu tiền của mình qua từng tháng." active="chart">
+      <Segmented items={['Tháng này', 'Tháng trước']} active={tab} onChange={setTab} />
 
-      <div className="flex flex-col gap-2.5 rounded-2xl bg-lav p-[18px]">
-        <p className="text-[10px] font-bold text-brand">01 – 07 THÁNG 06</p>
-        <p className="text-[25px] font-bold leading-[1.35] text-ink">
-          Một tuần chi tiêu có chủ đích hơn.
-        </p>
-        <p className="text-[15px] leading-[1.35] text-ink">
-          Bạn đã chi 2.140.000 đ, ít hơn tuần trước 320.000 đ (13%). Khoản giảm chủ yếu đến từ ăn
-          ngoài.
-        </p>
-        <div className="flex items-center justify-between text-[13px] text-brand">
-          <span className="font-semibold">Tổng chi tuần này</span>
-          <span className="font-bold">2.140.000 đ</span>
-        </div>
-        <div className="flex items-end gap-3">
-          {bars.map((h, i) => (
-            <div key={days[i]} className="flex flex-1 flex-col items-center gap-1">
-              <div
-                className={`w-full rounded-[4px] ${i === 3 ? 'bg-brand' : 'bg-[#c7b8dd]'}`}
-                style={{ height: `${h}px` }}
+      {loading && <Loading>KHOANDA đang tổng kết…</Loading>}
+      <ErrorBox error={error} />
+
+      {stats && !loading && (
+        <div className="flex flex-col gap-2.5 rounded-2xl bg-lav p-[18px]">
+          <p className="text-[10px] font-bold text-brand">
+            THÁNG {m} / {y}
+          </p>
+          <p className="whitespace-pre-line text-[15px] leading-[1.45] text-ink">{data.summary}</p>
+          <div className="flex items-center justify-between text-[13px] text-brand">
+            <span className="font-semibold">Tổng chi</span>
+            <span className="font-bold">{money(stats.totalOut)}</span>
+          </div>
+          <div className="flex items-center justify-between text-[13px] text-brand">
+            <span className="font-semibold">Tổng thu</span>
+            <span className="font-bold">{money(stats.totalIn)}</span>
+          </div>
+          {stats.monthlyBudget > 0 && (
+            <>
+              <Progress
+                value={Math.min(100, Math.round((stats.totalOut / stats.monthlyBudget) * 100))}
+                color={overBudget ? 'bg-danger' : 'bg-brand'}
               />
-              <span className="text-[9px] text-muted">{days[i]}</span>
-            </div>
-          ))}
+              <p className={`text-[11px] ${overBudget ? 'text-danger' : 'text-muted'}`}>
+                {overBudget
+                  ? `Vượt ngân sách ${money(-stats.budgetRemaining)}`
+                  : `Còn ${money(stats.budgetRemaining)} / ngân sách ${money(stats.monthlyBudget)}`}
+              </p>
+            </>
+          )}
+          <div className="mt-1 flex flex-col gap-1.5">
+            {cats.map((c) => (
+              <div key={c.category} className="flex items-center gap-2 text-[11px]">
+                <span className="w-[78px] shrink-0 font-semibold">{CATEGORY[c.category] ?? c.category}</span>
+                <div className="h-2 flex-1 overflow-hidden rounded bg-white">
+                  <div className="h-full rounded bg-[#c7b8dd]" style={{ width: `${(c.amount / max) * 100}%` }} />
+                </div>
+                <span className="w-[72px] shrink-0 text-right font-bold">{vnd.format(c.amount)}</span>
+              </div>
+            ))}
+          </div>
+          {!data.aiUsed && <p className="text-[10px] text-muted">Tóm tắt dự phòng · AI chưa kết nối</p>}
         </div>
-      </div>
+      )}
 
-      <Card tone="soft">
-        <p className="text-[15px] font-bold text-ok">↓ Ăn ngoài giảm 28%</p>
-        <p className="text-[13px] text-muted">Bạn tự nấu 4 bữa, tiết kiệm khoảng 250.000 đ.</p>
-      </Card>
-      <Card tone="blush">
-        <p className="text-[15px] font-bold text-danger">↗ Mua sắm tăng 180.000 đ</p>
-        <p className="text-[13px] text-muted">Chủ yếu từ đơn WinMart ngày 05/06.</p>
-      </Card>
+      {down && !loading && (
+        <Card tone="soft">
+          <p className="text-[15px] font-bold text-ok">
+            ↓ {CATEGORY[down.category] ?? down.category} giảm {Math.abs(down.changePct)}%
+          </p>
+          <p className="text-[13px] text-muted">Tháng này chi {money(down.amount)} cho nhóm này.</p>
+        </Card>
+      )}
+      {up && !loading && (
+        <Card tone="blush">
+          <p className="text-[15px] font-bold text-danger">
+            ↗ {CATEGORY[up.category] ?? up.category} tăng {up.changePct}%
+          </p>
+          <p className="text-[13px] text-muted">Tháng này chi {money(up.amount)} cho nhóm này.</p>
+        </Card>
+      )}
 
       <Link to="/f/4" className="block">
         <Button>Hỏi AI về tổng kết này</Button>
@@ -348,46 +737,298 @@ export function F4Assistant() {
 
 // ---- F5 · Kiểm trước khi chuyển -------------------------------------------
 
-export function F5PreTransfer() {
+const EMPTY_TRANSFER = { account: '', bank: 'VCB', name: '', amount: '', note: '', sourceUrl: '' };
+const HOLD_OPTIONS = [
+  [1, '1 giờ'],
+  [24, '24 giờ'],
+  [72, '3 ngày'],
+  [168, '7 ngày'],
+];
+
+// Thời điểm hiện tại, cập nhật mỗi giây (dùng cho đếm ngược).
+function useNow() {
+  const [now, setNow] = useState(() => Date.now());
+  useEffect(() => {
+    const id = setInterval(() => setNow(Date.now()), 1000);
+    return () => clearInterval(id);
+  }, []);
+  return now;
+}
+
+const CONFIRM_AUTO_MS = 5000; // popup tự tắt và kiểm tra tiếp sau 3 giây
+
+// Popup nhỏ "KHOAN ĐÃ" nhắc kiểm tra người nhận trước khi gọi /transfers/check.
+// Tự tắt sau 3s rồi kiểm tra tiếp; bấm vào popup để tắt sớm.
+function KhoanDaPopup({ onDone }) {
+  // Giữ onDone mới nhất cho setTimeout mà không phải khởi động lại đồng hồ
+  const doneRef = useRef(onDone);
+  useEffect(() => {
+    doneRef.current = onDone;
+  }, [onDone]);
+
+  useEffect(() => {
+    const id = setTimeout(() => doneRef.current(), CONFIRM_AUTO_MS);
+    return () => clearTimeout(id);
+  }, []);
+
   return (
-    <FeatureScreen title="Kiểm trước khi chuyển" subtitle="Dừng một nhịp, kiểm tra an tâm." active="shield">
-      <Segmented items={['Người nhận', 'Quét QR', 'Link thanh toán']} />
-
-      <div className="flex flex-col gap-1">
-        <p className="text-[21px] font-bold text-ink">Kiểm tra trước một bước</p>
-        <p className="text-[13px] text-muted">
-          Đối chiếu người nhận và trang bán hàng trước khi bạn xác nhận chuyển tiền.
+    <div className="pointer-events-none absolute inset-x-0 top-[52px] z-20 flex justify-center px-4">
+      <button
+        type="button"
+        role="alert"
+        onClick={() => doneRef.current()}
+        className="pointer-events-auto relative w-full overflow-hidden rounded-2xl border border-white/30 bg-danger/80 px-4 py-3.5 text-left shadow-lg backdrop-blur-sm"
+      >
+        <p className="text-[13px] leading-[1.45] text-white">
+          <span className="font-bold">KHOAN ĐÃ: </span>
+          Bạn hãy kiểm tra kỹ trước khi chuyển tiền tránh mất tiền của mình bạn nhé !
         </p>
-      </div>
-
-      <div className="flex flex-col gap-3">
-        <Field label="Số tài khoản" value="0123 4567 8901" />
-        <div className="flex gap-2.5">
-          <div className="flex flex-1 flex-col gap-1.5">
-            <Label>Ngân hàng</Label>
-            <div className="rounded-[10px] bg-soft p-3 text-[14px] font-semibold text-ink">
-              Vietcombank ⌄
-            </div>
-          </div>
-          <div className="flex flex-1 flex-col gap-1.5">
-            <Label>Tên người nhận</Label>
-            <div className="rounded-[10px] bg-soft p-3 text-[14px] font-semibold text-ink">
-              NGUYEN VAN A
-            </div>
-          </div>
+        {/* Thanh đếm ngược 3 giây */}
+        <div className="absolute inset-x-0 bottom-0 h-1 bg-white/20">
+          <div
+            className="h-full bg-white/80"
+            style={{ animation: `confirm-countdown ${CONFIRM_AUTO_MS}ms linear forwards` }}
+          />
         </div>
-        <Field label="Số tiền" value="10.000.000 đ" />
-        <Field label="Trang bán hàng (không bắt buộc)" value="https://mayhome-sale.example" />
-      </div>
+      </button>
+    </div>
+  );
+}
 
-      <div className="rounded-2xl bg-lav p-3 text-[12px] text-brand">
-        ↗ Từ QR hoặc link thanh toán, KHOANDA tự điền thông tin để bạn kiểm tra lại.
-      </div>
+export function F5PreTransfer() {
+  const [form, setForm] = useState(EMPTY_TRANSFER);
+  const [confirming, setConfirming] = useState(false);
+  const [result, setResult] = useState(null); // RiskResult từ /transfers/check
+  const [done, setDone] = useState(null); // kết quả sau khi chọn send | vault | cancel
+  const [step, setStep] = useState('form'); // form | result | pin
+  const [holdHours, setHoldHours] = useState(24);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const now = useNow();
+  // unlockAt: mốc được bấm "Vẫn chuyển", tính lúc nhận kết quả từ unlockAfterSeconds
+  const left = result?.unlockAt ? Math.max(0, Math.ceil((result.unlockAt - now) / 1000)) : 0;
 
-      <Button>Kiểm tra giao dịch</Button>
-      <p className="text-[11px] text-muted">
-        Chưa chuyển tiền ở bước này. Kết quả chỉ hỗ trợ đánh giá rủi ro, không bảo đảm an toàn.
-      </p>
+  const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
+  const amount = Number(form.amount.replace(/\D/g, ''));
+
+  // Bấm "Kiểm tra giao dịch": hiện popup "KHOAN ĐÃ" 3s trước, chưa gọi API
+  function openConfirm(e) {
+    e.preventDefault();
+    setError(null);
+    setConfirming(true);
+  }
+
+  async function check() {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await checkTransfer({
+        recipient: { account: form.account.trim(), bank: form.bank, name: toAccountName(form.name.trim()) },
+        amount,
+        ...(form.note.trim() ? { note: form.note.trim() } : {}),
+        ...(form.sourceUrl.trim() ? { sourceUrl: form.sourceUrl.trim() } : {}),
+      });
+      setResult({ ...res, unlockAt: Date.now() + (res.unlockAfterSeconds ?? 0) * 1000 });
+      setStep('result');
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  // Popup tắt (hết 3s hoặc bấm vào) thì kiểm tra tiếp
+  function onPopupDone() {
+    setConfirming(false);
+    check();
+  }
+
+  async function act(action, webauthnToken) {
+    setBusy(true);
+    setError(null);
+    try {
+      const res = await actOnTransfer({
+        checkId: result.checkId,
+        action,
+        ...(action === 'vault' ? { holdHours, webauthnToken } : {}),
+      });
+      setDone(res);
+    } catch (err) {
+      setError(err);
+      // Lượt kiểm tra hết hạn / đã dùng: phải kiểm tra lại
+      if (err.code === 'CHECK_EXPIRED' || err.code === 'CHECK_ALREADY_USED') setStep('form');
+      else setStep('result');
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  function reset() {
+    setForm(EMPTY_TRANSFER);
+    setResult(null);
+    setDone(null);
+    setStep('form');
+    setError(null);
+  }
+
+  const risk = result ? RISK[result.level] ?? RISK.medium : null;
+
+  return (
+    <FeatureScreen
+      title="Kiểm trước khi chuyển"
+      subtitle="Dừng một nhịp, kiểm tra an tâm."
+      active="shield"
+      overlay={confirming && <KhoanDaPopup onDone={onPopupDone} />}
+    >
+      {done ? (
+        <div className="flex flex-col gap-2 rounded-2xl bg-lav p-4">
+          <p className="text-[21px] font-bold text-ink">
+            {done.status === 'sent' && '✓ Đã chuyển tiền'}
+            {done.status === 'vaulted' && '✓ Đã gửi nhờ vào két'}
+            {done.status === 'cancelled' && 'Đã huỷ giao dịch'}
+          </p>
+          <p className="text-[13px] text-muted">
+            {done.status === 'sent' && `${money(amount)} → ${toAccountName(form.name.trim())}. KHOANDA sẽ nhắc lại bạn sau ít phút.`}
+            {done.status === 'vaulted' &&
+              'Tiền đang nằm trong két, chưa đến tay người nhận. Bạn có thể lấy lại về ví bất cứ lúc nào.'}
+            {done.status === 'cancelled' && 'Không có khoản tiền nào bị trừ.'}
+          </p>
+          {done.status === 'vaulted' && (
+            <Link to="/f/10" className="block">
+              <Button>Xem két an toàn</Button>
+            </Link>
+          )}
+          <Button variant="ghost" onClick={reset}>
+            Kiểm tra giao dịch khác
+          </Button>
+        </div>
+      ) : step === 'form' ? (
+        <form onSubmit={openConfirm} className="flex flex-col gap-3.5">
+          <div className="flex flex-col gap-1">
+            <p className="text-[21px] font-bold text-ink">Kiểm tra trước một bước</p>
+            <p className="text-[13px] text-muted">
+              Đối chiếu người nhận và trang bán hàng trước khi bạn xác nhận chuyển tiền.
+            </p>
+          </div>
+          <Input
+            label="Số tài khoản"
+            required
+            inputMode="numeric"
+            value={form.account}
+            onChange={set('account')}
+            placeholder="0123456789"
+          />
+          <div className="grid grid-cols-2 gap-2.5">
+            <Select
+              label="Ngân hàng"
+              value={form.bank}
+              onChange={set('bank')}
+              options={BANKS.map((b) => [b, b])}
+            />
+            <Input
+              label="Tên người nhận"
+              required
+              value={form.name}
+              onChange={(e) => setForm((f) => ({ ...f, name: toAccountName(e.target.value) }))}
+              placeholder="NGUYEN VAN A"
+            />
+          </div>
+          <Input
+            label="Số tiền (đ)"
+            required
+            inputMode="numeric"
+            value={amount ? vnd.format(amount) : ''}
+            onChange={set('amount')}
+            placeholder="10.000.000"
+          />
+          <Input label="Nội dung (không bắt buộc)" value={form.note} onChange={set('note')} placeholder="tien hang" />
+          <Input
+            label="Trang bán hàng (không bắt buộc)"
+            value={form.sourceUrl}
+            onChange={set('sourceUrl')}
+            placeholder="https://..."
+          />
+          <ErrorBox error={error} />
+          <Button type="submit" disabled={busy || confirming || !amount || !form.account || !form.name}>
+            {busy ? 'Đang kiểm tra…' : 'Kiểm tra giao dịch'}
+          </Button>
+          <p className="text-[11px] text-muted">
+            Chưa chuyển tiền ở bước này. Kết quả chỉ hỗ trợ đánh giá rủi ro, không bảo đảm an toàn.
+          </p>
+        </form>
+      ) : (
+        <>
+          <div className={`flex flex-col gap-1.5 rounded-2xl p-4 ${risk.box}`}>
+            <div className="flex items-center justify-between">
+              <p className={`text-[11px] font-bold ${risk.tone}`}>{risk.label}</p>
+              <p className={`text-[11px] font-bold ${risk.tone}`}>{result.riskScore}/100</p>
+            </div>
+            <p className="text-[23px] font-bold text-ink">{risk.title}</p>
+            <p className={`text-[14px] font-bold ${risk.tone}`}>
+              {money(amount)} → {toAccountName(form.name.trim())}
+            </p>
+            <p className="text-[11px] text-muted">
+              {form.bank} · {form.account}
+            </p>
+          </div>
+
+          {result.explanation && <p className="text-[14px] leading-[1.45] text-ink">{result.explanation}</p>}
+          {result.scamMatch && (
+            <Card tone="blush" className="p-3">
+              <p className="text-[12px] font-bold text-danger">Giống kịch bản: {result.scamMatch.title}</p>
+              {result.scamMatch.source && (
+                <p className="text-[11px] text-muted">Nguồn: {result.scamMatch.source}</p>
+              )}
+            </Card>
+          )}
+          {result.reasons?.length > 0 && (
+            <p className="text-[16px] font-bold text-ink">Vì sao khác với thói quen của bạn?</p>
+          )}
+          <Reasons reasons={result.reasons} />
+
+          <ErrorBox error={error} />
+
+          {step === 'pin' ? (
+            <>
+              <Select
+                label="Giữ trong két bao lâu?"
+                value={holdHours}
+                onChange={(e) => setHoldHours(Number(e.target.value))}
+                options={HOLD_OPTIONS}
+              />
+              <PinCard
+                purpose="vault_deposit"
+                title="Xác thực để gửi vào két"
+                onToken={(token) => act('vault', token)}
+                onCancel={() => setStep('result')}
+              />
+            </>
+          ) : (
+            <>
+              {result.level !== 'low' && (
+                <Button onClick={() => setStep('pin')} disabled={busy}>
+                  Gửi nhờ vào két
+                </Button>
+              )}
+              <Button
+                variant={result.level === 'low' ? 'primary' : 'secondary'}
+                onClick={() => act('send')}
+                disabled={busy || left > 0}
+              >
+                {left > 0 ? `Vẫn chuyển (chờ ${left}s)` : result.level === 'low' ? 'Chuyển tiền' : 'Tôi vẫn muốn chuyển'}
+              </Button>
+              <button
+                type="button"
+                onClick={() => act('cancel')}
+                disabled={busy}
+                className="text-[13px] font-semibold text-muted disabled:opacity-50"
+              >
+                Huỷ giao dịch
+              </button>
+            </>
+          )}
+        </>
+      )}
     </FeatureScreen>
   );
 }
@@ -445,7 +1086,36 @@ export function F6Anomaly() {
 
 // ---- F7 · Kiểm nhanh -------------------------------------------------------
 
+const LINK_RISK = {
+  high: { label: '! NHIỀU DẤU HIỆU RỦI RO', title: 'Đừng nhập thông tin ở trang này', box: 'bg-blush', tone: 'text-danger' },
+  medium: { label: '! CÓ DẤU HIỆU ĐÁNG NGỜ', title: 'Cẩn thận với trang này', box: 'bg-amber', tone: 'text-amber-ink' },
+  low: { label: '✓ CHƯA THẤY DẤU HIỆU XẤU', title: 'Trang có vẻ bình thường', box: 'bg-lav', tone: 'text-ok' },
+};
+
 export function F7QuickCheck() {
+  const [url, setUrl] = useState('');
+  const [result, setResult] = useState(null);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [showDetail, setShowDetail] = useState(false);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    setResult(null);
+    setShowDetail(false);
+    try {
+      setResult(await checkLink(url.trim()));
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  const risk = result ? LINK_RISK[result.level] ?? LINK_RISK.medium : null;
+
   return (
     <FeatureScreen title="Kiểm nhanh" subtitle="Kiểm chứng trước khi tin." active="shield">
       <div className="flex flex-col gap-1">
@@ -453,39 +1123,76 @@ export function F7QuickCheck() {
         <p className="text-[13px] text-muted">Dán link hoặc tải ảnh lời mời, quảng cáo hay trang bán hàng.</p>
       </div>
 
-      <Field label="Link cần kiểm tra" value="https://dautu-30.example" />
+      <form onSubmit={submit} className="flex flex-col gap-3">
+        <Input
+          label="Link cần kiểm tra"
+          type="text"
+          inputMode="url"
+          value={url}
+          onChange={(e) => setUrl(e.target.value)}
+          placeholder="https://bit.ly/..."
+        />
+        <Button type="submit" disabled={busy || url.trim().length < 4}>
+          {busy ? 'Đang mở link và phân tích…' : 'Kiểm tra link'}
+        </Button>
+      </form>
 
-      <div className="flex flex-col gap-1 rounded-2xl bg-lav p-3.5">
+      <Link to="/f/11" className="flex flex-col gap-1 rounded-2xl bg-lav p-3.5">
         <div className="flex items-center justify-between text-[14px] font-semibold text-brand">
-          <span>↑ Tải ảnh hoặc ảnh chụp màn hình</span>
+          <span>↑ Hoặc tải ảnh / ảnh chụp màn hình</span>
           <span className="font-bold">+</span>
         </div>
-        <p className="text-[10px] text-muted">JPG, PNG · Tối đa 10 MB</p>
-      </div>
+        <p className="text-[10px] text-muted">JPG, PNG, WebP · Tối đa 5 MB</p>
+      </Link>
 
-      <Button>Phân tích nội dung</Button>
+      <ErrorBox error={error} />
 
-      <div className="flex flex-col gap-2 rounded-2xl bg-blush p-4">
-        <div className="flex items-center justify-between text-[10px] font-semibold text-danger">
-          <span>! NHIỀU DẤU HIỆU RỦI RO</span>
-          <span className="font-bold">3 dấu hiệu</span>
+      {result && (
+        <div className={`flex flex-col gap-2 rounded-2xl p-4 ${risk.box}`}>
+          <div className={`flex items-center justify-between text-[10px] font-semibold ${risk.tone}`}>
+            <span>{risk.label}</span>
+            <span className="font-bold">
+              {result.reasons?.length ?? 0} dấu hiệu · {result.riskScore}/100
+            </span>
+          </div>
+          <p className="text-[21px] font-bold text-ink">{risk.title}</p>
+          <p className="break-all text-[11px] text-muted">
+            {result.host ?? result.finalUrl}
+            {result.title ? ` · ${result.title}` : ''}
+          </p>
+          <p className="text-[14px] text-ink">{result.explanation}</p>
+          {result.reasons?.map((r, i) => (
+            <p key={r.code ?? i} className={`text-[12px] ${risk.tone}`}>
+              • {r.message}
+            </p>
+          ))}
+          {result.scamMatch && (
+            <p className="text-[13px] font-bold text-ink">Giống kịch bản: {result.scamMatch.title}</p>
+          )}
         </div>
-        <p className="text-[21px] font-bold text-ink">Lợi nhuận cao, rủi ro thật</p>
-        <p className="text-[14px] text-ink">
-          Lời mời “lãi 30% mỗi tháng” có dấu hiệu của mô hình đầu tư lừa đảo.
-        </p>
-        <p className="text-[12px] text-danger">• Cam kết lợi nhuận bất thường</p>
-        <p className="text-[12px] text-danger">• Thúc giục nạp tiền trong 30 phút</p>
-        <p className="text-[12px] text-danger">• Không có thông tin pháp lý rõ ràng</p>
-        <p className="text-[13px] font-bold text-ink">
-          Khuyến nghị: Không nạp tiền hoặc cung cấp OTP.
-        </p>
-      </div>
+      )}
 
-      <div className="flex items-center justify-between text-[13px] font-semibold text-brand">
-        <span>Xem phân tích chi tiết</span>
-        <span className="font-bold">→</span>
-      </div>
+      {result && (
+        <button
+          type="button"
+          onClick={() => setShowDetail((v) => !v)}
+          className="flex items-center justify-between text-[13px] font-semibold text-brand"
+        >
+          <span>{showDetail ? 'Ẩn phân tích chi tiết' : 'Xem phân tích chi tiết'}</span>
+          <span className="font-bold">{showDetail ? '↑' : '→'}</span>
+        </button>
+      )}
+      {result && showDetail && (
+        <Card tone="soft" className="gap-1.5 text-[12px]">
+          {result.summary && <p className="text-ink">{result.summary}</p>}
+          <p className="break-all text-muted">Trang cuối: {result.finalUrl}</p>
+          {result.hops?.length > 1 && <p className="text-muted">Chuyển hướng qua {result.hops.length - 1} bước</p>}
+          {result.isApk && <p className="font-bold text-danger">Link tải file cài đặt ứng dụng (APK)</p>}
+          {!result.reachable && <p className="text-muted">Không mở được trang{result.error ? `: ${result.error}` : ''}</p>}
+          <Reasons reasons={result.reasons?.filter((r) => r.evidence)} />
+        </Card>
+      )}
+
       <p className="text-[10px] text-muted">
         Đánh giá từ nội dung bạn cung cấp, không phải kết luận pháp lý.
       </p>
@@ -496,11 +1203,32 @@ export function F7QuickCheck() {
 // ---- F8 · Hỗ trợ khi bị lừa -----------------------------------------------
 
 export function F8ScamSupport() {
-  const steps = [
-    ['1  Báo giao dịch cho ngân hàng', 'Yêu cầu hỗ trợ tra soát và ngăn chặn nếu còn có thể.'],
-    ['2  Lưu lại bằng chứng', 'Biên lai, số tài khoản, link và ảnh trò chuyện.'],
-    ['3  Trình báo cơ quan công an', 'Mang giấy tờ tùy thân và hồ sơ bằng chứng.'],
-  ];
+  const guides = useLoad(getScamGuide);
+  const list = Array.isArray(guides.data) ? guides.data : [];
+  const [type, setType] = useState('general');
+  const guide = list.find((g) => g.type === type) ?? list[0];
+
+  const [account, setAccount] = useState('');
+  const [description, setDescription] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+  const [report, setReport] = useState(null);
+
+  async function submit(e) {
+    e.preventDefault();
+    setBusy(true);
+    setError(null);
+    try {
+      setReport(await createReport({ recipientAccount: account.trim(), description: description.trim() }));
+      setAccount('');
+      setDescription('');
+    } catch (err) {
+      setError(err);
+    } finally {
+      setBusy(false);
+    }
+  }
+
   return (
     <FeatureScreen title="Hỗ trợ khi bị lừa" subtitle="Bình tĩnh, tôi sẽ đồng hành cùng bạn." active="shield">
       <div className="flex flex-col gap-2.5 rounded-2xl bg-blush p-4">
@@ -508,30 +1236,82 @@ export function F8ScamSupport() {
         <p className="text-[14px] text-danger">
           Đừng chuyển thêm tiền. Không trả “phí lấy lại tiền” cho bất kỳ ai.
         </p>
-        <Button>Liên hệ ngân hàng ngay</Button>
+        <p className="text-[12px] text-muted">Gọi số tổng đài in ở mặt sau thẻ ngân hàng của bạn.</p>
       </div>
 
-      <div className="flex flex-col gap-2">
-        {steps.map(([title, desc]) => (
-          <Card key={title} tone="soft" className="gap-1 p-3">
-            <p className="text-[14px] font-bold text-ink">{title}</p>
-            <p className="text-[12px] text-muted">{desc}</p>
-          </Card>
-        ))}
-      </div>
+      {guides.loading && <Loading>Đang tải hướng dẫn…</Loading>}
+      <ErrorBox error={guides.error} />
 
-      <Card tone="lav" className="gap-2 p-3.5">
-        <div className="flex items-center justify-between text-[14px] font-semibold text-ink">
-          <span>Hồ sơ sự việc</span>
-          <span className="font-bold">0/4 tài liệu</span>
+      {list.length > 1 && (
+        <div className="flex flex-wrap gap-1.5">
+          {list.map((g) => (
+            <button
+              key={g.type}
+              type="button"
+              onClick={() => setType(g.type)}
+              aria-pressed={g.type === guide?.type}
+              className={`rounded-full px-3 py-1.5 text-[11px] font-semibold ${
+                g.type === guide?.type ? 'bg-brand text-white' : 'bg-soft text-muted'
+              }`}
+            >
+              {g.type === 'general' ? 'Chung' : g.title}
+            </button>
+          ))}
         </div>
-        <p className="text-[12px] font-semibold text-brand">+ Thêm giao dịch, ảnh và nội dung trao đổi</p>
-        <p className="text-[12px] text-muted">
-          □ Đồng ý chia sẻ dấu hiệu đã ẩn danh để cảnh báo cộng đồng.
-        </p>
-      </Card>
+      )}
 
-      <Button>Tạo hồ sơ báo cáo</Button>
+      {guide && (
+        <div className="flex flex-col gap-2">
+          <p className="text-[15px] font-bold text-ink">{guide.title}</p>
+          {guide.steps.map((s, i) => (
+            <Card key={s} tone="soft" className="gap-1 p-3">
+              <p className="text-[13px] text-ink">
+                <span className="font-bold">{i + 1}  </span>
+                {s}
+              </p>
+            </Card>
+          ))}
+          {guide.warnings?.map((w) => (
+            <p key={w} className="text-[12px] font-semibold text-danger">
+              ! {w}
+            </p>
+          ))}
+          {guide.source && <p className="text-[10px] text-muted">Nguồn: {guide.source}</p>}
+        </div>
+      )}
+
+      <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-lav p-3.5">
+        <p className="text-[14px] font-semibold text-ink">Báo cáo tài khoản lừa đảo</p>
+        <Input
+          label="Số tài khoản nhận tiền"
+          required
+          value={account}
+          onChange={(e) => setAccount(e.target.value)}
+          placeholder="0987654321"
+        />
+        <label className="flex flex-col gap-1.5">
+          <Label>Chuyện gì đã xảy ra? (tối thiểu 10 ký tự)</Label>
+          <textarea
+            required
+            rows={3}
+            maxLength={1000}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+            placeholder="Bị dụ làm nhiệm vụ, nạp 2 triệu không rút được…"
+            className="rounded-[10px] bg-white p-3 text-[13px] text-ink outline-none placeholder:text-muted focus:ring-2 focus:ring-mauve"
+          />
+        </label>
+        <ErrorBox error={error} />
+        {report && (
+          <p role="status" className="rounded-xl bg-white p-3 text-[12px] text-ok">
+            ✓ Đã ghi nhận báo cáo tài khoản {report.recipientAccount}. Hiện có {report.reportCount} người
+            báo cáo tài khoản này.
+          </p>
+        )}
+        <Button type="submit" disabled={busy || account.trim().length < 6 || description.trim().length < 10}>
+          {busy ? 'Đang gửi…' : 'Gửi báo cáo'}
+        </Button>
+      </form>
       <p className="text-[10px] text-muted">
         KHOANDA không thể cam kết thu hồi tiền. Thông tin cá nhân không được công khai.
       </p>
@@ -590,52 +1370,185 @@ export function F9DemoMode() {
 
 // ---- F10 · Két an toàn -----------------------------------------------------
 
+const VAULT_STATUS = {
+  holding: 'Đang giữ',
+  released_wallet: 'Đã trả về ví',
+  released_recipient: 'Đã chuyển cho người nhận',
+};
+
+function VaultItem({ item, onRelease }) {
+  const [target, setTarget] = useState(null); // wallet | recipient khi đang nhập PIN
+  const [error, setError] = useState(null);
+  const now = useNow();
+  const holding = item.status === 'holding';
+  const unlocked = new Date(item.holdUntil).getTime() <= now;
+  const canSend = holding && item.origin === 'transfer' && item.recipient && unlocked;
+
+  async function release(token) {
+    setError(null);
+    try {
+      await onRelease(item.id, target, token);
+      setTarget(null);
+    } catch (err) {
+      setError(err);
+      setTarget(null);
+    }
+  }
+
+  return (
+    <Card tone={holding ? 'lav' : 'soft'} className="gap-1.5 p-4">
+      <div className="flex items-center justify-between text-[14px] font-semibold text-ink">
+        <span>
+          {item.origin === 'transfer' && item.recipient ? `Chờ chuyển → ${item.recipient.name}` : 'Tự gửi vào két'}
+        </span>
+        <span className="font-bold">{money(item.amount)}</span>
+      </div>
+      <p className="text-[12px] text-brand">
+        {VAULT_STATUS[item.status] ?? item.status}
+        {holding && ` · ${unlocked ? 'Đã hết thời gian chờ' : `Giữ đến ${formatDateTime(item.holdUntil)}`}`}
+      </p>
+      {item.recipient && (
+        <p className="text-[11px] text-muted">
+          {item.recipient.bank} · {item.recipient.account}
+        </p>
+      )}
+      {item.latestAlert && (
+        <p className="rounded-lg bg-blush p-2 text-[11px] font-semibold text-danger">! {item.latestAlert}</p>
+      )}
+      <ErrorBox error={error} />
+      {holding && !target && (
+        <div className="mt-1 flex gap-2">
+          <Button variant="ghost" className="flex-1 py-2.5 text-[13px]" onClick={() => setTarget('wallet')}>
+            Lấy về ví
+          </Button>
+          {canSend && (
+            <Button variant="secondary" className="flex-1 py-2.5 text-[13px]" onClick={() => setTarget('recipient')}>
+              Chuyển tiếp
+            </Button>
+          )}
+        </div>
+      )}
+      {target && (
+        <PinCard
+          purpose="vault_release"
+          title={target === 'wallet' ? 'Xác thực để lấy về ví' : 'Xác thực để chuyển cho người nhận'}
+          onToken={release}
+          onCancel={() => setTarget(null)}
+        />
+      )}
+    </Card>
+  );
+}
+
 export function F10Vault() {
+  const { data, error, loading, reload } = useLoad(() => Promise.all([getWallet(), getVault()]));
+  const wallet = data?.[0];
+  const items = data?.[1] ?? [];
+  const holding = items.filter((i) => i.status === 'holding');
+  const pending = holding.filter((i) => i.origin === 'transfer').reduce((s, i) => s + i.amount, 0);
+  const [showAll, setShowAll] = useState(false);
+
+  const [depositing, setDepositing] = useState(false);
+  const [needPin, setNeedPin] = useState(false);
+  const [amount, setAmount] = useState('');
+  const [holdHours, setHoldHours] = useState(24);
+  const [depositError, setDepositError] = useState(null);
+  const amountNum = Number(amount.replace(/\D/g, ''));
+
+  async function deposit(token) {
+    setDepositError(null);
+    try {
+      await depositVault({ amount: amountNum, holdHours, webauthnToken: token });
+      setDepositing(false);
+      setNeedPin(false);
+      setAmount('');
+      reload();
+    } catch (err) {
+      setDepositError(err);
+      setNeedPin(false);
+    }
+  }
+
+  async function onRelease(id, target, token) {
+    await releaseVault(id, { target, webauthnToken: token });
+    reload();
+  }
+
+  const shown = showAll ? items : holding.length ? holding : items.slice(0, 3);
+
   return (
     <FeatureScreen title="Két an toàn" subtitle="Cho quyết định thêm thời gian." active="wallet">
       <div className="flex flex-col gap-1.5 rounded-2xl bg-brand p-[18px] text-white">
         <p className="text-[10px] font-bold text-[#e8dff4]">SỐ DƯ KÉT</p>
-        <p className="text-[30px] font-bold">6.000.000 đ</p>
-        <p className="text-[12px]">Tiết kiệm 6.000.000 đ · Khoản đang chờ 0 đ</p>
+        <p className="text-[30px] font-bold">{wallet ? money(wallet.vaultBalance) : '—'}</p>
+        <p className="text-[12px]">
+          Khoản chờ chuyển {money(pending)} · Ví {wallet ? money(wallet.balance) : '—'}
+        </p>
       </div>
 
-      <div className="flex gap-2.5">
-        <div className="flex-1 rounded-xl bg-brand p-[13px] text-center text-[14px] font-bold text-white">
+      {!depositing && (
+        <Button onClick={() => setDepositing(true)} disabled={loading}>
           + Gửi vào két
+        </Button>
+      )}
+
+      {depositing && (
+        <div className="flex flex-col gap-3 rounded-2xl bg-soft p-3.5">
+          <Input
+            label="Số tiền (đ)"
+            inputMode="numeric"
+            value={amountNum ? vnd.format(amountNum) : ''}
+            onChange={(e) => setAmount(e.target.value)}
+            placeholder="2.000.000"
+          />
+          <Select
+            label="Giữ trong bao lâu?"
+            value={holdHours}
+            onChange={(e) => setHoldHours(Number(e.target.value))}
+            options={HOLD_OPTIONS}
+          />
+          <ErrorBox error={depositError} />
+          {needPin ? (
+            <PinCard
+              purpose="vault_deposit"
+              title="Xác thực để gửi vào két"
+              onToken={deposit}
+              onCancel={() => setNeedPin(false)}
+            />
+          ) : (
+            <div className="flex gap-2.5">
+              <Button variant="ghost" className="flex-1" onClick={() => setDepositing(false)}>
+                Huỷ
+              </Button>
+              <Button className="flex-1" disabled={amountNum < 1000} onClick={() => setNeedPin(true)}>
+                Tiếp tục
+              </Button>
+            </div>
+          )}
         </div>
-        <div className="flex-1 rounded-xl bg-lav p-[13px] text-center text-[14px] font-bold text-brand">
-          Lấy ra
-        </div>
-      </div>
+      )}
 
       <div className="rounded-2xl bg-lav p-3 text-[12px] text-brand">
-        ⌑ Gửi vào và lấy ra đều cần xác thực Face ID. Tiền trong két không tự chuyển cho người
-        nhận.
+        ⌑ Gửi vào và lấy ra đều cần xác thực (Face ID hoặc PIN). Tiền trong két không tự chuyển cho
+        người nhận.
       </div>
 
       <div className="flex items-center justify-between text-[15px]">
-        <span className="font-semibold">Khoản tiết kiệm của bạn</span>
-        <span className="font-bold">Xem tất cả</span>
+        <span className="font-semibold">Khoản trong két</span>
+        {items.length > shown.length || showAll ? (
+          <button type="button" onClick={() => setShowAll((v) => !v)} className="font-bold">
+            {showAll ? 'Thu gọn' : 'Xem tất cả'}
+          </button>
+        ) : null}
       </div>
-      <Card tone="lav" className="gap-1.5 p-4">
-        <div className="flex items-center justify-between text-[14px] font-semibold text-ink">
-          <span>Du lịch Đà Nẵng</span>
-          <span className="font-bold">6.000.000 đ</span>
-        </div>
-        <p className="text-[12px] text-brand">Khoản tiết kiệm chủ động · Đã xác thực</p>
-      </Card>
-      <Card tone="soft" className="gap-1.5 p-3.5">
-        <div className="flex items-center justify-between text-[14px] font-semibold text-ink">
-          <span>Tự gửi vào két</span>
-          <span className="font-bold">Đang tắt</span>
-        </div>
-        <p className="text-[12px] text-muted">
-          Chọn số tiền và lịch gửi tiết kiệm của bạn. Mỗi lần gửi đều cần Face ID.
-        </p>
-        <div className="mt-1 rounded-xl bg-lav p-[13px] text-center text-[14px] font-bold text-brand">
-          Thiết lập lịch gửi
-        </div>
-      </Card>
+      {loading && <Loading />}
+      <ErrorBox error={error} />
+      {!loading && !error && items.length === 0 && (
+        <Loading>Két đang trống. Khi gặp cảnh báo rủi ro, hãy chọn “Gửi nhờ vào két”.</Loading>
+      )}
+      {shown.map((item) => (
+        <VaultItem key={item.id} item={item} onRelease={onRelease} />
+      ))}
 
       <p className="text-[17px] font-bold text-ink">Thêm thời gian để suy nghĩ</p>
       <p className="text-[13px] text-muted">
