@@ -2,8 +2,9 @@ import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
 import Phone, { StatusBar } from '../components/Phone.jsx';
 import BottomNav from '../components/BottomNav.jsx';
-import { getTransactions, getWallet } from '../api.js';
+import { getNotifications, getTransactions, getWallet } from '../api.js';
 import avatarProfile from '../assets/figma/avatar-profile.png';
+import bell from '../assets/figma/bell.svg';
 import cardUnion from '../assets/figma/card-union.svg';
 import actionTransfer from '../assets/figma/action-transfer.svg';
 import actionAssistant from '../assets/figma/action-assistant.svg';
@@ -15,10 +16,10 @@ import amazon from '../assets/figma/amazon.svg';
 
 // `icon` is the 43px circle; `glyph` is the white-ish symbol drawn centred on top of it.
 const quickActions = [
-  { label: 'Transfer', icon: actionTransfer },
+  { label: 'Transfer', icon: actionTransfer, to: '/f/5' },
   { label: 'Bill', icon: actionMore, glyph: glyphBill, glyphClass: 'h-[25px] w-[18px]' },
   { label: 'Hỏi AI', icon: actionAssistant, to: '/f/4' },
-  { label: 'Scan QR', icon: actionScanQr },
+  { label: 'Scan QR', icon: actionScanQr, to: '/scan-qr' },
   { label: 'Smart Wallet', icon: actionSmartWallet, to: '/explore' },
 ];
 
@@ -60,6 +61,15 @@ function useHomeData() {
 export default function Home() {
   const { wallet, transactions, error, loading } = useHomeData();
   const [showBalance, setShowBalance] = useState(false);
+  const [bellOpen, setBellOpen] = useState(false);
+  const [notifs, setNotifs] = useState(null);
+
+  // Tải thông báo lần đầu khi mở popup
+  useEffect(() => {
+    if (bellOpen && notifs === null) {
+      getNotifications().then(setNotifs).catch(() => setNotifs([]));
+    }
+  }, [bellOpen, notifs]);
 
   return (
     <Phone>
@@ -77,11 +87,22 @@ export default function Home() {
               Invest Smarter, Not Harder.
             </p>
           </div>
-          <img
-            src={avatarProfile}
-            alt=""
+          <button
+            type="button"
+            onClick={() => setBellOpen((v) => !v)}
+            aria-label="Thông báo"
+            aria-expanded={bellOpen}
+            className="absolute right-[84px] top-[30px] flex size-[38px] items-center justify-center rounded-full bg-white/70"
+          >
+            <img src={bell} alt="" className="size-[20px]" />
+          </button>
+          <Link
+            to="/profile"
+            aria-label="Hồ sơ và cài đặt"
             className="absolute right-[22px] top-[26px] size-[46px] rounded-full"
-          />
+          >
+            <img src={avatarProfile} alt="" className="size-full rounded-full" />
+          </Link>
         </section>
 
         {/* Balance card with pink backdrop */}
@@ -228,6 +249,35 @@ export default function Home() {
           })}
         </section>
       </div>
+
+      {bellOpen && (
+        <>
+          <button
+            type="button"
+            aria-label="Đóng thông báo"
+            onClick={() => setBellOpen(false)}
+            className="absolute inset-0 z-20 cursor-default"
+          />
+          <div className="absolute right-[16px] top-[120px] z-30 w-[290px] rounded-2xl bg-white p-3 shadow-xl">
+            <div className="mb-2 flex items-center justify-between">
+              <p className="text-[14px] font-bold text-ink">Thông báo</p>
+              <Link to="/notifications" className="text-[11px] font-semibold text-mauve">
+                Xem tất cả
+              </Link>
+            </div>
+            {notifs === null && <p className="text-[12px] text-muted">Đang tải…</p>}
+            {notifs?.length === 0 && <p className="text-[12px] text-muted">Chưa có thông báo nào.</p>}
+            <div className="flex max-h-[260px] flex-col gap-2 overflow-y-auto">
+              {notifs?.slice(0, 5).map((n) => (
+                <div key={n.id} className={`rounded-xl p-2.5 ${n.read ? 'bg-soft' : 'bg-lav'}`}>
+                  <p className="text-[12px] font-semibold text-ink">{n.title}</p>
+                  <p className="text-[11px] text-muted">{n.body}</p>
+                </div>
+              ))}
+            </div>
+          </div>
+        </>
+      )}
 
       <BottomNav active="home" />
     </Phone>

@@ -5,7 +5,7 @@ import iconChart from '../assets/figma/nav-chart.svg';
 import iconShield from '../assets/figma/nav-shield.svg';
 
 const items = [
-  { key: 'home', label: 'Trang chủ', to: '/', icon: iconHome },
+  { key: 'home', label: 'Trang chủ', to: '/home', icon: iconHome },
   { key: 'wallet', label: 'Sổ chi tiêu', to: '/f/1', icon: iconWallet },
   { key: 'chart', label: 'Kế hoạch', to: '/f/3', icon: iconChart },
   { key: 'shield', label: 'An toàn', to: '/f/5', icon: iconShield },

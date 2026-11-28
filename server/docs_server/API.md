@@ -300,6 +300,8 @@ Chữ của trang và phần AI đọc được cũng chấm thêm bằng luật
 | ------ | ----------------------------------- | ---------------------------------------------------------------------------------------------------- |
 | GET    | `/insights/monthly?month=2026-11` | `{ summary, stats: { totalOut, totalIn, byCategory: [{ category, amount }], changeVsLastMonth } }` |
 | POST   | `/assistant/chat`                 | `{ message, history?: [{ role, content }] }` trả `{ reply }`                                    |
+| GET    | `/insights/budget?month=2026-11`  | Ngân sách tháng: `{ month, monthlyBudget, totalOut, budgetRemaining, byCategory }`. `monthlyBudget = 0` nghĩa là chưa đặt, `budgetRemaining = null` |
+| PATCH  | `/insights/budget`                | Đặt ngân sách tháng `{ monthlyBudget }` (số nguyên đồng, 0 = bỏ). Trả `{ monthlyBudget }` |
 
 ## 8. Thông báo
 

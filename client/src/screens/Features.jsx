@@ -1,13 +1,17 @@
 import { useEffect, useRef, useState } from 'react';
-import { Link } from 'react-router-dom';
+import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import FeatureScreen from '../components/FeatureScreen.jsx';
+import { saveLastCheck } from '../lastCheck.js';
+import { canUseFaceId, faceIdToken } from '../webauthn.js';
 import {
   actOnTransfer,
   chatAssistant,
   checkLink,
   checkTransfer,
+  clearSession,
   createReport,
   depositVault,
+  getDemoSession,
   getMe,
   getMonthlyInsights,
   getScamGuide,
@@ -17,8 +21,12 @@ import {
   releaseVault,
   setPin,
   updateTransactionCategory,
+  uploadQuickCheck,
   verifyPin,
 } from '../api.js';
+
+export { F6Anomaly } from './Anomaly.jsx';
+export { F3Budget } from './Budget.jsx';
 
 // ---- Dữ liệu & định dạng dùng chung ----------------------------------------
 
@@ -231,6 +239,71 @@ function PinCard({ purpose, title = 'Xác thực bằng PIN', onToken, onCancel 
         </Button>
       </div>
     </form>
+  );
+}
+
+// Xác thực để lấy webauthnToken: ưu tiên Face ID / vân tay nếu đã đăng ký passkey,
+// không thì (hoặc khi người dùng chọn) dùng PIN. Spec: Face ID là chính, PIN là dự phòng.
+function VerifyCard({ purpose, title = 'Xác thực', onToken, onCancel }) {
+  const [hasPasskey, setHasPasskey] = useState(null);
+  const [usePin, setUsePin] = useState(false);
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  useEffect(() => {
+    getMe()
+      .then((me) => setHasPasskey(Boolean(me.hasPasskey) && canUseFaceId()))
+      .catch(() => setHasPasskey(false));
+  }, []);
+
+  async function useFaceId() {
+    setBusy(true);
+    setError(null);
+    try {
+      await onToken(await faceIdToken(purpose));
+    } catch (err) {
+      setError(
+        err.name === 'NotAllowedError'
+          ? new Error('Bạn đã huỷ xác thực Face ID. Thử lại hoặc dùng PIN.')
+          : err,
+      );
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  if (hasPasskey === null) return <Loading />;
+
+  if (!hasPasskey || usePin) {
+    return (
+      <div className="flex flex-col gap-2">
+        <PinCard purpose={purpose} title={title} onToken={onToken} onCancel={onCancel} />
+        {hasPasskey && (
+          <button type="button" onClick={() => setUsePin(false)} className="text-[12px] font-semibold text-brand">
+            Dùng Face ID thay
+          </button>
+        )}
+      </div>
+    );
+  }
+
+  return (
+    <div className="flex flex-col gap-3 rounded-2xl bg-lav p-4">
+      <p className="text-[15px] font-bold text-ink">{title}</p>
+      <p className="text-[12px] text-brand">Xác nhận bằng Face ID hoặc vân tay trên thiết bị này.</p>
+      <ErrorBox error={error} />
+      <div className="flex gap-2.5">
+        <Button variant="ghost" type="button" onClick={onCancel} className="flex-1">
+          Huỷ
+        </Button>
+        <Button type="button" onClick={useFaceId} disabled={busy} className="flex-1">
+          {busy ? 'Đang xác thực…' : 'Dùng Face ID'}
+        </Button>
+      </div>
+      <button type="button" onClick={() => setUsePin(true)} className="text-[12px] font-semibold text-brand">
+        Dùng PIN thay
+      </button>
+    </div>
   );
 }
 
@@ -577,64 +650,6 @@ export function F2Summary() {
 
 // ---- F3 · Ngân sách và mục tiêu -------------------------------------------
 
-export function F3Budget() {
-  const groups = [
-    { name: 'Ăn uống', used: '2.100.000 / 3.000.000', value: 70, color: 'bg-mauve' },
-    { name: 'Mua sắm', used: '1.800.000 / 2.000.000', value: 90, color: 'bg-[#c17184]' },
-    { name: 'Đi lại', used: '650.000 / 1.000.000', value: 65, color: 'bg-mauve' },
-  ];
-  return (
-    <FeatureScreen title="Ngân sách & mục tiêu" subtitle="Từng bước đến điều bạn muốn." active="chart">
-      <div className="flex flex-col gap-1.5 rounded-2xl bg-brand p-4 text-white">
-        <div className="flex items-center justify-between text-[10px] font-semibold">
-          <span>NGÂN SÁCH THÁNG 06</span>
-          <span className="font-bold">Chỉnh sửa</span>
-        </div>
-        <p className="whitespace-nowrap text-[18px] font-bold">8.450.000 / 12.000.000 đ</p>
-        <p className="text-[12px]">Còn 3.550.000 đ cho 23 ngày tới</p>
-      </div>
-
-      <div className="flex flex-col gap-2.5">
-        <div className="flex items-center justify-between">
-          <h2 className="text-[15px] font-semibold">Theo nhóm</h2>
-          <span className="text-[13px] font-bold">+ Thêm</span>
-        </div>
-        {groups.map((g) => (
-          <div key={g.name} className="flex flex-col gap-1.5">
-            <div className="flex items-center justify-between text-[12px]">
-              <span className="font-semibold">{g.name}</span>
-              <span className="font-bold">{g.used}</span>
-            </div>
-            <Progress value={g.value} color={g.color} />
-          </div>
-        ))}
-      </div>
-
-      <Card tone="lav" className="p-3.5">
-        <div className="flex items-center justify-between text-[14px] font-semibold">
-          <span>Du lịch Đà Nẵng</span>
-          <span className="font-bold">60%</span>
-        </div>
-        <p className="text-[13px] font-bold text-brand">6.000.000 / 10.000.000 đ</p>
-        <Progress value={60} />
-        <p className="text-[11px] text-muted">Góp thêm 1.000.000 đ/tháng để đạt vào tháng 10.</p>
-      </Card>
-
-      <Card tone="soft" className="gap-2 p-3.5">
-        <div className="flex items-center justify-between text-[14px] font-semibold">
-          <span>Đăng ký & hóa đơn</span>
-          <span className="font-bold">2 sắp tới</span>
-        </div>
-        <Row left={<span className="text-[12px]">Netflix · Gói đăng ký</span>} right="260.000 đ" />
-        <p className="text-[11px] text-muted">AI phát hiện định kỳ · Gia hạn 10/06</p>
-        <Row left={<span className="text-[12px]">Tiền điện · Hạn 12/06</span>} right="480.000 đ" />
-        <p className="text-[11px] text-brand">◉ Nhắc trước hạn 2 ngày · Đã bật</p>
-      </Card>
-
-      <Button variant="secondary">+ Tạo mục tiêu mới</Button>
-    </FeatureScreen>
-  );
-}
 
 // ---- F4 · Hỏi trợ lý -------------------------------------------------------
 
@@ -738,6 +753,17 @@ export function F4Assistant() {
 // ---- F5 · Kiểm trước khi chuyển -------------------------------------------
 
 const EMPTY_TRANSFER = { account: '', bank: 'VCB', name: '', amount: '', note: '', sourceUrl: '' };
+
+// Điền sẵn form từ tham số URL (khi đi từ quét QR): /f/5?account=...&bank=...&name=...&amount=...&note=...
+function prefillForm(sp) {
+  const v = { ...EMPTY_TRANSFER };
+  if (sp.get('account')) v.account = sp.get('account');
+  if (BANKS.includes(sp.get('bank'))) v.bank = sp.get('bank');
+  if (sp.get('name')) v.name = sp.get('name');
+  if (sp.get('amount')) v.amount = sp.get('amount');
+  if (sp.get('note')) v.note = sp.get('note');
+  return v;
+}
 const HOLD_OPTIONS = [
   [1, '1 giờ'],
   [24, '24 giờ'],
@@ -796,7 +822,8 @@ function KhoanDaPopup({ onDone }) {
 }
 
 export function F5PreTransfer() {
-  const [form, setForm] = useState(EMPTY_TRANSFER);
+  const [searchParams] = useSearchParams();
+  const [form, setForm] = useState(() => prefillForm(searchParams));
   const [confirming, setConfirming] = useState(false);
   const [result, setResult] = useState(null); // RiskResult từ /transfers/check
   const [done, setDone] = useState(null); // kết quả sau khi chọn send | vault | cancel
@@ -829,6 +856,12 @@ export function F5PreTransfer() {
         ...(form.sourceUrl.trim() ? { sourceUrl: form.sourceUrl.trim() } : {}),
       });
       setResult({ ...res, unlockAt: Date.now() + (res.unlockAfterSeconds ?? 0) * 1000 });
+      saveLastCheck({
+        recipient: { account: form.account.trim(), bank: form.bank, name: form.name.trim() },
+        amount,
+        result: res,
+        at: Date.now(),
+      });
       setStep('result');
     } catch (err) {
       setError(err);
@@ -996,7 +1029,7 @@ export function F5PreTransfer() {
                 onChange={(e) => setHoldHours(Number(e.target.value))}
                 options={HOLD_OPTIONS}
               />
-              <PinCard
+              <VerifyCard
                 purpose="vault_deposit"
                 title="Xác thực để gửi vào két"
                 onToken={(token) => act('vault', token)}
@@ -1035,54 +1068,6 @@ export function F5PreTransfer() {
 
 // ---- F6 · Phát hiện bất thường --------------------------------------------
 
-export function F6Anomaly() {
-  const reasons = [
-    ['01  Số tiền lớn hơn 8,3 lần', 'Trung vị các khoản chuyển của bạn là 1.200.000 đ.'],
-    ['02  Người nhận hoàn toàn mới', 'Bạn chưa giao dịch với tài khoản này.'],
-    ['03  Shop chưa được xác minh', 'Tên người nhận không trùng tên shop MayHome.'],
-  ];
-  return (
-    <FeatureScreen title="Phát hiện bất thường" subtitle="Thêm một lớp bảo vệ cho bạn." active="shield">
-      <div className="flex flex-col gap-1.5 rounded-2xl bg-blush p-4">
-        <p className="text-[11px] font-bold text-danger">! RỦI RO CAO</p>
-        <p className="text-[23px] font-bold text-ink">Khoan chuyển khoản này</p>
-        <p className="text-[14px] font-bold text-danger">10.000.000 đ → NGUYEN VAN A</p>
-        <p className="text-[11px] text-muted">VCB · 0123 4567 8901</p>
-      </div>
-
-      <p className="text-[16px] font-bold text-ink">Vì sao khác với thói quen của bạn?</p>
-      <div className="flex flex-col gap-2.5">
-        {reasons.map(([title, desc]) => (
-          <Card key={title} tone="soft" className="gap-[3px] p-[11px]">
-            <p className="text-[13px] font-bold text-ink">{title}</p>
-            <p className="text-[12px] text-muted">{desc}</p>
-          </Card>
-        ))}
-      </div>
-
-      <div className="flex gap-2">
-        <div className="flex-1 rounded-2xl bg-soft p-2 text-center text-[10px] font-bold text-muted">
-          Thấp · Ghi chú
-        </div>
-        <div className="flex-1 rounded-2xl bg-amber p-2 text-center text-[10px] font-bold text-amber-ink">
-          Vừa · Nhắc
-        </div>
-        <div className="flex-1 rounded-2xl bg-blush p-2 text-center text-[10px] font-bold text-danger">
-          Cao · Dừng lại
-        </div>
-      </div>
-
-      <Button>Gửi nhờ vào két</Button>
-      <div className="flex items-center justify-between text-[13px] font-semibold text-muted">
-        <span>Tôi vẫn muốn chuyển</span>
-        <span className="font-bold">→</span>
-      </div>
-      <Card tone="lav" className="p-3">
-        <p className="text-[12px] text-brand">◉ Nhắc lại sau khi vẫn chuyển · Đã bật</p>
-      </Card>
-    </FeatureScreen>
-  );
-}
 
 // ---- F7 · Kiểm nhanh -------------------------------------------------------
 
@@ -1098,6 +1083,11 @@ export function F7QuickCheck() {
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
   const [showDetail, setShowDetail] = useState(false);
+  // Ảnh: OCR ngay trong trình duyệt (Tesseract.js), rồi gửi chữ lên /quick-check
+  const [imgBusy, setImgBusy] = useState(false);
+  const [imgStatus, setImgStatus] = useState('');
+  const [imgResult, setImgResult] = useState(null);
+  const [imgError, setImgError] = useState(null);
 
   async function submit(e) {
     e.preventDefault();
@@ -1114,7 +1104,48 @@ export function F7QuickCheck() {
     }
   }
 
+  async function onPickImage(e) {
+    const file = e.target.files?.[0];
+    e.target.value = '';
+    setImgResult(null);
+    setImgError(null);
+    if (!file) return;
+    if (!['image/png', 'image/jpeg', 'image/webp'].includes(file.type)) {
+      setImgError(new Error('Chỉ nhận ảnh PNG, JPEG hoặc WebP.'));
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      setImgError(new Error('Ảnh tối đa 5 MB.'));
+      return;
+    }
+    setImgBusy(true);
+    try {
+      setImgStatus('Đang đọc chữ trong ảnh…');
+      // Tải Tesseract khi cần, không nặng trang lúc mở
+      const { createWorker } = await import('tesseract.js');
+      const worker = await createWorker('vie');
+      let text;
+      try {
+        const { data } = await worker.recognize(file);
+        text = data.text.trim();
+      } finally {
+        await worker.terminate();
+      }
+      if (!text) throw new Error('Không đọc được chữ trong ảnh. Thử ảnh rõ hơn.');
+      setImgStatus('Đang phân tích nội dung…');
+      const form = new FormData();
+      form.append('ocrText', text);
+      setImgResult(await uploadQuickCheck(form));
+    } catch (err) {
+      setImgError(err);
+    } finally {
+      setImgBusy(false);
+      setImgStatus('');
+    }
+  }
+
   const risk = result ? LINK_RISK[result.level] ?? LINK_RISK.medium : null;
+  const imgRisk = imgResult ? LINK_RISK[imgResult.level] ?? LINK_RISK.medium : null;
 
   return (
     <FeatureScreen title="Kiểm nhanh" subtitle="Kiểm chứng trước khi tin." active="shield">
@@ -1137,13 +1168,42 @@ export function F7QuickCheck() {
         </Button>
       </form>
 
-      <Link to="/f/11" className="flex flex-col gap-1 rounded-2xl bg-lav p-3.5">
+      <label
+        className={`flex cursor-pointer flex-col gap-1 rounded-2xl bg-lav p-3.5 ${imgBusy ? 'opacity-60' : ''}`}
+      >
         <div className="flex items-center justify-between text-[14px] font-semibold text-brand">
-          <span>↑ Hoặc tải ảnh / ảnh chụp màn hình</span>
+          <span>↑ Hoặc tải ảnh lời mời, quảng cáo</span>
           <span className="font-bold">+</span>
         </div>
-        <p className="text-[10px] text-muted">JPG, PNG, WebP · Tối đa 5 MB</p>
-      </Link>
+        <p className="text-[10px] text-muted">{imgStatus || 'JPG, PNG, WebP · Tối đa 5 MB'}</p>
+        <input
+          type="file"
+          accept="image/png,image/jpeg,image/webp"
+          className="hidden"
+          disabled={imgBusy}
+          onChange={onPickImage}
+        />
+      </label>
+      <ErrorBox error={imgError} />
+
+      {imgResult && (
+        <div className={`flex flex-col gap-2 rounded-2xl p-4 ${imgRisk.box}`}>
+          <div className={`flex items-center justify-between text-[10px] font-semibold ${imgRisk.tone}`}>
+            <span>{imgRisk.label}</span>
+            <span className="font-bold">{imgResult.riskScore}/100</span>
+          </div>
+          <p className="text-[21px] font-bold text-ink">{imgRisk.title}</p>
+          <p className="text-[14px] text-ink">{imgResult.explanation}</p>
+          {imgResult.reasons?.map((r, i) => (
+            <p key={r.code ?? i} className={`text-[12px] ${imgRisk.tone}`}>
+              • {r.message}
+            </p>
+          ))}
+          {imgResult.scamMatch && (
+            <p className="text-[13px] font-bold text-ink">Giống kịch bản: {imgResult.scamMatch.title}</p>
+          )}
+        </div>
+      )}
 
       <ErrorBox error={error} />
 
@@ -1322,10 +1382,42 @@ export function F8ScamSupport() {
 // ---- F9 · Chế độ dùng thử --------------------------------------------------
 
 export function F9DemoMode() {
+  const navigate = useNavigate();
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState(null);
+
+  // Vào phiên dùng thử: bỏ đăng nhập (nếu có), tạo tài khoản mẫu, rồi sang `target`
+  async function startDemo(target = '/home') {
+    setBusy(true);
+    setError(null);
+    try {
+      clearSession();
+      await getDemoSession();
+      navigate(target);
+    } catch (err) {
+      setError(err);
+      setBusy(false);
+    }
+  }
+
+  // Mỗi kịch bản mở màn kiểm trước khi chuyển với người nhận mẫu đã điền sẵn.
+  // Người nhận đầu tư và nhiệm vụ trùng với dữ liệu mẫu của backend (có báo cáo, có lịch sử chuyển).
   const scenarios = [
-    ['01  Đầu tư lợi nhuận cao', 'Lãi 30%/tháng, hứa rút tiền bất cứ lúc nào.'],
-    ['02  Làm nhiệm vụ nhận hoa hồng', 'Nạp tiền để mở khóa nhiệm vụ tiếp theo.'],
-    ['03  Shop giả, giá rẻ bất ngờ', 'Chuyển khoản đặt cọc vào tài khoản cá nhân.'],
+    {
+      title: '01  Đầu tư lợi nhuận cao',
+      desc: 'Lãi 30%/tháng, hứa rút tiền bất cứ lúc nào.',
+      params: { account: '1903456789', bank: 'TCB', name: 'CONG TY DAU TU AN PHAT', amount: '5000000', note: 'dau tu lai 30%' },
+    },
+    {
+      title: '02  Làm nhiệm vụ nhận hoa hồng',
+      desc: 'Nạp tiền để mở khóa nhiệm vụ tiếp theo.',
+      params: { account: '0987654321', bank: 'MB', name: 'TRAN THI B', amount: '8000000', note: 'nap nhiem vu hoa hong' },
+    },
+    {
+      title: '03  Shop giả, giá rẻ bất ngờ',
+      desc: 'Chuyển khoản đặt cọc vào tài khoản cá nhân.',
+      params: { account: '0358124967', bank: 'VCB', name: 'SHOP GIA RE', amount: '2000000', note: 'dat coc don hang' },
+    },
   ];
   return (
     <FeatureScreen title="Trải nghiệm dùng thử" subtitle="Khám phá an toàn, không dùng tiền thật." active="home">
@@ -1348,18 +1440,29 @@ export function F9DemoMode() {
         <span className="font-bold">3 kịch bản</span>
       </div>
       <div className="flex flex-col gap-2.5">
-        {scenarios.map(([title, desc]) => (
-          <Card key={title} tone="soft" className="gap-1 p-3.5">
-            <div className="flex items-center justify-between text-[14px] font-semibold text-ink">
-              <span>{title}</span>
-              <span className="font-bold">→</span>
-            </div>
-            <p className="text-[12px] text-muted">{desc}</p>
-          </Card>
+        {scenarios.map(({ title, desc, params }) => (
+          <button
+            key={title}
+            type="button"
+            disabled={busy}
+            onClick={() => startDemo(`/f/5?${new URLSearchParams(params).toString()}`)}
+            className="text-left disabled:opacity-50"
+          >
+            <Card tone="soft" className="gap-1 p-3.5">
+              <div className="flex items-center justify-between text-[14px] font-semibold text-ink">
+                <span>{title}</span>
+                <span className="font-bold">→</span>
+              </div>
+              <p className="text-[12px] text-muted">{desc}</p>
+            </Card>
+          </button>
         ))}
       </div>
 
-      <Button>Bắt đầu dùng thử</Button>
+      <ErrorBox error={error} />
+      <Button onClick={startDemo} disabled={busy}>
+        {busy ? 'Đang mở…' : 'Bắt đầu dùng thử'}
+      </Button>
       <div className="flex items-center justify-between text-[12px] font-semibold text-brand">
         <span>Đặt lại dữ liệu mẫu</span>
         <span className="font-bold">↺</span>
@@ -1382,7 +1485,9 @@ function VaultItem({ item, onRelease }) {
   const now = useNow();
   const holding = item.status === 'holding';
   const unlocked = new Date(item.holdUntil).getTime() <= now;
-  const canSend = holding && item.origin === 'transfer' && item.recipient && unlocked;
+  // Chuyển cho người nhận chỉ được sau holdUntil (backend trả VAULT_LOCKED nếu sớm hơn).
+  // Nút vẫn hiện nhưng khoá, kèm mốc mở, để người dùng biết vì sao.
+  const canForward = holding && item.origin === 'transfer' && item.recipient;
 
   async function release(token) {
     setError(null);
@@ -1421,15 +1526,20 @@ function VaultItem({ item, onRelease }) {
           <Button variant="ghost" className="flex-1 py-2.5 text-[13px]" onClick={() => setTarget('wallet')}>
             Lấy về ví
           </Button>
-          {canSend && (
-            <Button variant="secondary" className="flex-1 py-2.5 text-[13px]" onClick={() => setTarget('recipient')}>
-              Chuyển tiếp
+          {canForward && (
+            <Button
+              variant="secondary"
+              disabled={!unlocked}
+              className="flex-1 py-2.5 text-[13px]"
+              onClick={() => setTarget('recipient')}
+            >
+              {unlocked ? 'Chuyển tiếp' : `Mở lúc ${formatDateTime(item.holdUntil)}`}
             </Button>
           )}
         </div>
       )}
       {target && (
-        <PinCard
+        <VerifyCard
           purpose="vault_release"
           title={target === 'wallet' ? 'Xác thực để lấy về ví' : 'Xác thực để chuyển cho người nhận'}
           onToken={release}
@@ -1509,7 +1619,7 @@ export function F10Vault() {
           />
           <ErrorBox error={depositError} />
           {needPin ? (
-            <PinCard
+            <VerifyCard
               purpose="vault_deposit"
               title="Xác thực để gửi vào két"
               onToken={deposit}

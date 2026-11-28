@@ -1,6 +1,13 @@
 import { Route, Routes } from 'react-router-dom';
 import Home from './screens/Home.jsx';
 import Explore from './screens/Explore.jsx';
+import { LoginScreen, RegisterScreen } from './screens/Auth.jsx';
+import {
+  FaceIdScreen,
+  NotificationsScreen,
+  PinScreen,
+  ProfileScreen,
+} from './screens/Account.jsx';
 import {
   F1Ledger,
   F2Summary,
@@ -14,6 +21,8 @@ import {
   F10Vault,
 } from './screens/Features.jsx';
 import UploadStatement from './screens/UploadStatement.jsx';
+import LandingPage from './screens/LandingPage.jsx';
+import ScanQr from './screens/ScanQr.jsx';
 
 const features = [
   F1Ledger,
@@ -32,8 +41,16 @@ const features = [
 export default function App() {
   return (
     <Routes>
-      <Route path="/" element={<Home />} />
+      <Route path="/" element={<LandingPage />} />
+      <Route path="/home" element={<Home />} />
       <Route path="/explore" element={<Explore />} />
+      <Route path="/login" element={<LoginScreen />} />
+      <Route path="/register" element={<RegisterScreen />} />
+      <Route path="/profile" element={<ProfileScreen />} />
+      <Route path="/pin" element={<PinScreen />} />
+      <Route path="/face-id" element={<FaceIdScreen />} />
+      <Route path="/notifications" element={<NotificationsScreen />} />
+      <Route path="/scan-qr" element={<ScanQr />} />
       {features.map((Feature, i) => (
         <Route key={i} path={`/f/${i + 1}`} element={<Feature />} />
       ))}

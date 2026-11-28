@@ -87,6 +87,28 @@ export class InsightsService {
     };
   }
 
+  /** Ngân sách tháng và chi tiêu tới nay: lấy từ số liệu backend đã tính. */
+  async budget(userId: string, month?: string) {
+    const s = await this.stats(userId, month ?? monthOfVN(new Date()));
+    return {
+      month: s.month,
+      monthlyBudget: s.monthlyBudget,
+      totalOut: s.totalOut,
+      budgetRemaining: s.budgetRemaining,
+      byCategory: s.byCategory,
+    };
+  }
+
+  /** Đặt ngân sách tháng. 0 = bỏ ngân sách. */
+  async setBudget(userId: string, monthlyBudget: number) {
+    const user = await this.prisma.user.update({
+      where: { id: userId },
+      data: { monthlyBudget },
+      select: { monthlyBudget: true },
+    });
+    return { monthlyBudget: user.monthlyBudget };
+  }
+
   async totals(userId: string, month: string): Promise<MonthTotals> {
     const range = monthRangeVN(month);
     const [out, inc] = await Promise.all([
