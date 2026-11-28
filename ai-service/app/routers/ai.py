@@ -26,12 +26,22 @@ from app.services import summarize_month as summary_svc
 from app.vision import BadImage
 
 router = APIRouter(prefix="/v1", tags=["ai"])
+# cached() dùng cho các endpoint gọi LLM/VLM, cache theo endpoint + request body
+async def cached(request, endpoint, body, call):
+    cache = request.app.state.cache
+    key = cache.make_key(endpoint, body.model_dump(mode="json"))
+    hit, value = cache.get(key)
+    if hit:
+        return value
+    value = await call()
+    cache.set(key, value)   # chỉ tới đây khi call() thành công, lỗi thì raise
+    return value
 
 
 @router.post("/explain-risk", response_model=ExplainRiskResponse, response_model_exclude_none=True)
 async def explain_risk(body: ExplainRiskRequest, request: Request) -> ExplainRiskResponse:
     s = request.app.state
-    return await explain_svc.explain_risk(body, llm=s.llm, rag=s.rag, settings=s.settings)
+    return await cached(request, "/explain-risk", body, lambda: explain_svc.explain_risk(body, llm=s.llm, rag=s.rag, settings=s.settings))
 
 
 @router.post("/classify", response_model=ClassifyResponse)
@@ -52,10 +62,10 @@ async def extract(body: ExtractRequest, request: Request):
 
 @router.post("/summarize-month", response_model=SummarizeMonthResponse)
 async def summarize_month(body: SummarizeMonthRequest, request: Request) -> SummarizeMonthResponse:
-    return await summary_svc.summarize_month(body, llm=request.app.state.llm)
+    return await cached(request, "/summarize-month", body, lambda: summary_svc.summarize_month(body, llm=request.app.state.llm))
 
 
 @router.post("/chat", response_model=ChatResponse)
 async def chat(body: ChatRequest, request: Request) -> ChatResponse:
     s = request.app.state
-    return await chat_svc.chat(body, llm=s.llm, rag=s.rag, settings=s.settings)
+    return await cached(request, "/chat", body, lambda: chat_svc.chat(body, llm=s.llm, rag=s.rag, settings=s.settings))
