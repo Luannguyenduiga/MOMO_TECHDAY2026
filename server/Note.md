@@ -158,3 +158,11 @@ Mức ưu tiên: **P0** = thiếu thì demo hỏng · **P1** = làm demo tốt h
 | BUG-03 | Thiếu `ALREADY_RELEASED` → 500                                                    | ✅ Đã sửa         |
 | BUG-04 | Thiếu `UNSUPPORTED_MEDIA` → 500                                                   | ✅ Đã sửa         |
 | BUG-05 | `GET /help/scam-guide` thiếu `@Public()`                                         | ✅ Đã sửa (PR #9) |
+
+## Lỗi mới phát hiện (test A3 — 28/11)
+
+| Mã    | Lỗi | Mức | File cần sửa | Trạng thái |
+| ------ | ---- | ---- | ------------- | ----------- |
+| BUG-06 | `/v1/chat`: `validate()` không enforce quy tắc "không giải thích công thức" — prompt có rule nhưng model vi phạm vẫn pass, reply chứa "lấy … trừ …" được trả về | P0 | `ai-service/app/services/chat.py` | ✅ Đã sửa |
+| BUG-07 | `/v1/chat`: `validate()` không enforce quy tắc "không lặp ý" — reply lặp cùng lời khuyên hai lần vẫn pass | P0 | `ai-service/app/services/chat.py` | ✅ Đã sửa |
+| BUG-08 | `/v1/chat`: `collect_numbers()` đọc cả trường `note` và `counterparty` trong `recentTransactions` (do người khác viết) → số injection trong note được đưa vào `allowed`, cho phép model trả số bịa từ note mà không bị reject | P1 | `ai-service/app/services/chat.py` (tách `allowed` thành hai tập: số từ context có cấu trúc vs. chuỗi tự do của bên thứ ba) | ✅ Đã sửa |
