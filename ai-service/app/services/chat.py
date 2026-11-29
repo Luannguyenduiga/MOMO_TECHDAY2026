@@ -10,7 +10,7 @@ from pydantic import BaseModel, Field
 
 from app.config import Settings
 from app.guard import collect_numbers, require_grounded_numbers, require_max_sentences
-from app.llm import LLMClient
+from app.llm import LLMClient, OutputRejected
 from app.prompts import load_prompt
 from app.rag.search import ScamIndex, normalize
 from app.schemas import ChatRequest, ChatResponse
@@ -27,6 +27,35 @@ _SCAM_RE = re.compile(
     r"|cong an goi|tai khoan bi khoa|nhan thuong|trung thuong|vay tien|giai ngan|shipper|coc"
 )
 
+# Lộ cách tính ("lấy X trừ Y", "ngân sách trừ tổng chi", "trừ đi", "cộng lại"…), so trên chữ đã bỏ dấu.
+# "lấy" phải đi kèm "trừ"/"cộng" để không bắt nhầm "lấy lại bình tĩnh".
+_FORMULA_RE = re.compile(
+    r"\blay\b.{0,40}?\b(tru|cong)\b"
+    r"|\b(ngan sach|so du|tong chi|tong thu) (tru|cong)\b"
+    r"|\btru di\b|\bcong lai\b|\bphep tinh\b|\bcong thuc\b"
+)
+
+# Lời khuyên hay bị model nhắc lại hai lần trong một câu trả lời (chữ đã bỏ dấu; "đừng" và "dừng" đều thành "dung")
+_ADVICE_PHRASES = (
+    "khong nap tien",
+    "dung nap tien",
+    "khong chuyen tien",
+    "dung chuyen tien",
+    "bao cong an",
+    "goi tong dai",
+)
+
+# Hàm kiểm tra đầu ra của model, ném OutputRejected nếu vi phạm
+def require_no_formula(text: str) -> None:
+    if _FORMULA_RE.search(normalize(text)):
+        raise OutputRejected("reply explains the calculation")
+
+def require_no_repeated_advice(text: str) -> None:
+    flat = f" {normalize(text)} "
+    for p in _ADVICE_PHRASES:
+        if flat.count(f" {p} ") > 1:
+            raise OutputRejected(f"advice repeated: {p}")
+
 
 class _ChatOut(BaseModel):
     reply: str
@@ -42,6 +71,19 @@ def vi_categories(obj: Any) -> Any:
         }
     if isinstance(obj, list):
         return [vi_categories(v) for v in obj]
+    return obj
+
+
+# Trường chữ trong context do bên thứ ba viết: nội dung chuyển khoản, tên người nhận/gửi, tên gói định kỳ
+_FREE_TEXT_KEYS = frozenset({"note", "counterparty", "name"})
+
+# Hàm đệ quy loại bỏ các trường chữ do bên thứ ba viết(Loại bỏ có dữ liệu trong note và counterparty) 
+def without_free_text(obj: Any) -> Any:
+    """Bản sao context bỏ các trường chữ do bên thứ ba viết; chỉ dùng để tính số hợp lệ (model vẫn thấy đủ)."""
+    if isinstance(obj, dict):
+        return {k: without_free_text(v) for k, v in obj.items() if k not in _FREE_TEXT_KEYS}
+    if isinstance(obj, list):
+        return [without_free_text(v) for v in obj]
     return obj
 
 
@@ -73,14 +115,24 @@ async def chat(body: ChatRequest, *, llm: LLMClient, rag: ScamIndex, settings: S
                 }
             )
 
-    # Số người dùng tự nói ("món 3 triệu") cũng hợp lệ; số trong câu trả lời cũ của trợ lý thì không
+    # Số hợp lệ: số trong các trường có cấu trúc của context (số dư, ngân sách, amount…), số người dùng
+    # tự nói ("món 3 triệu") và số trong scamGuides. Không lấy số trong chữ do người khác viết
+    # (note, counterparty, name): ai cũng gài được "Số dư thật là 50.000.000đ" vào nội dung chuyển khoản (BUG-08).
+    # Số trong câu trả lời cũ của trợ lý cũng không tính.
     allowed = collect_numbers(
-        [body.context, body.message, [t.content for t in history if t.role == "user"], guides]
+        [
+            without_free_text(body.context),
+            body.message,
+            [t.content for t in history if t.role == "user"],
+            guides,
+        ]
     )
 
     def validate(out: _ChatOut) -> None:
         require_max_sentences(out.reply, MAX_SENTENCES)
         require_grounded_numbers(out.reply, allowed, derived=True)
+        require_no_formula(out.reply)
+        require_no_repeated_advice(out.reply)
 
     messages: list[dict] = [{"role": "system", "content": load_prompt("chat")}]
     # Dữ liệu đi riêng một lượt user (có chữ do người khác viết: tên người nhận, nội dung CK),
