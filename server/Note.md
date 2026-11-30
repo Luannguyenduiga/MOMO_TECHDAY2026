@@ -15,6 +15,30 @@ Mức ưu tiên: **P0** = thiếu thì demo hỏng · **P1** = làm demo tốt h
 | 30/11 – 1/12 | ❌ A5–A7 (chưa làm)                                                                                                      | ⚠️ B6 luật hối thúc (chưa thêm regex mới), chạy luồng A–D cùng FE trên môi trường deploy, sửa lỗi                                              |
 | 2/12          | Đóng băng code. Bật thanh toán Gemini (đặt giới hạn chi tiêu), chạy trước các kịch bản demo để cache sẵn | Đóng băng code. Kiểm tra link demo, tài khoản demo                                                                                                         |
 
+## Hôm nộp 3/12: giữ app thức, đỡ tốn hạn mức free
+
+Render free cho service ngủ sau 15 phút không có request (lần gọi đầu mất 30–60 s). Dùng **cron-job.org** gọi mỗi 10 phút, **chỉ trong ngày 3/12**:
+
+| Job           | URL                                         |
+| ------------- | ------------------------------------------- |
+| `khoanda-ai`  | `https://khoanda-ai.onrender.com/health`    |
+| `khoanda-api` | `https://khoanda-api.onrender.com/docs`     |
+
+- Execution schedule → **Custom**, crontab: `*/10 6-23 3 12 *` (mỗi 10 phút, 6:00–23:50, ngày 3/12). Muốn test tối 2/12 thì dùng `*/10 6-23 2-3 12 *`.
+- Tab **ADVANCED** → Time zone = `Asia/Ho_Chi_Minh` (mặc định UTC sẽ lệch 7 tiếng); tăng **Timeout** tối đa để lần đánh thức đầu không báo lỗi.
+- Kiểm tra cột **Next executions** hiện "December 3, 2026 6:00 AM".
+- Tốn ~36 giờ / 750 giờ free của Render (chạy cả tháng sẽ hết hạn mức giữa tháng 12 → **không để cron chạy liên tục**).
+
+Hạn mức (đo 30/11):
+
+| Dịch vụ  | Đã dùng                                                           | Ghi chú                                                                                         |
+| -------- | ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Render   | 3,73 / 750 giờ · 1 MB / 5 GB băng thông · 4 / 500 phút build      | Chưa gắn thẻ → vượt hạn mức thì service bị dừng, không bị trừ tiền                              |
+| Netlify  | 254,5 / 300 credits (chu kỳ đến 21/12)                            | ~15 credits mỗi lần deploy production → **gộp thay đổi `client/`**, giữ ≥ 50 credits dự phòng   |
+| Postgres | ~9,5 MB / 1 GB                                                    | Gói free hết hạn 30 ngày sau khi tạo (xem `khoanda-db → Info`)                                  |
+
+Trước giờ demo: mở app 1 lần để chắc đã thức; thử đăng nhập, chat AI (`aiUsed: true`), nạp tiền, chuyển nội bộ, két an toàn.
+
 ---
 
 ## Phần AI (`ai-service/`)
