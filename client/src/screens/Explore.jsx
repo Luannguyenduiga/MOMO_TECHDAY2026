@@ -26,14 +26,15 @@ export default function Explore() {
       icon={bell}
       active="home"
     >
-      <section className="rounded-2xl bg-mauve p-4">
-        <p className="text-[10px] font-bold text-[#e8dff4]">TÀI CHÍNH THÔNG MINH</p>
-        <p className="mt-1 text-[21px] font-bold text-white">Quản lý tiền. Giữ bình an.</p>
-        <p className="mt-1 text-[12px] text-white">
+      <section className="rounded-2xl bg-mauve p-4 md:self-start md:px-8 md:py-7">
+        <p className="text-[10px] font-bold text-[#e8dff4] md:text-[13px]">TÀI CHÍNH THÔNG MINH</p>
+        <p className="mt-1 text-[21px] font-bold text-white md:mt-3 md:text-[36px] md:leading-[1.15]">Quản lý tiền. Giữ bình an.</p>
+        <p className="mt-1 text-[12px] text-white md:mt-3 md:text-[16px]">
           Một nơi cho chi tiêu, tiết kiệm và bảo vệ bạn.
         </p>
       </section>
 
+      <div className="flex flex-col gap-3.5 md:col-start-2 md:self-start">
       <section className="grid grid-cols-2 gap-2.5">
         {features.map((f) => (
           <Link
@@ -48,10 +49,10 @@ export default function Explore() {
           </Link>
         ))}
       </section>
-
-      <Link to="/f/9" className="text-[12px] font-bold text-brand">
-        Bắt đầu với 3 tháng dữ liệu mẫu →
-      </Link>
+        <Link to="/f/9" className="text-[12px] font-bold text-brand md:self-start">
+          Bắt đầu với 3 tháng dữ liệu mẫu →
+        </Link>
+      </div>
     </FeatureScreen>
   );
 }

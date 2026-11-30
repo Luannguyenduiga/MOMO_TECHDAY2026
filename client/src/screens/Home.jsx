@@ -9,6 +9,7 @@ import Avatar from '../components/Avatar.jsx';
 import { CATEGORY_NAME, loadWeeks } from '../weekly.js';
 import bell from '../assets/figma/bell.svg';
 import cardUnion from '../assets/figma/card-union.svg';
+import plusIcon from '../assets/figma/plus.svg';
 import { quickActions } from '../components/DesktopActions.jsx';
 import amazon from '../assets/figma/amazon.svg';
 import EmptyKoala from '../components/EmptyKoala.jsx';
@@ -155,9 +156,16 @@ export default function Home() {
             className="absolute -right-2 top-2 h-[150px] w-[280px] rotate-[-7deg] opacity-90"
           />
           <div className="absolute inset-x-0 top-[22px] h-[155px] overflow-hidden rounded-[29px] bg-mauve shadow-[0_5px_5px_rgba(152,131,193,0.18)]">
-            <p className="absolute left-[28px] top-[34px] text-[14px] font-semibold leading-[14px] text-[#fffbfb]">
-              Tổng số dư
-            </p>
+            <div className="absolute left-[28px] top-[34px] flex items-center gap-2">
+              <p className="text-[14px] font-semibold leading-[14px] text-[#fffbfb]">Tổng số dư</p>
+              <Link
+                to="/topup"
+                aria-label="Nạp tiền"
+                className="flex items-center justify-center"
+              >
+                <img src={plusIcon} alt="" className="size-[20px]" />
+              </Link>
+            </div>
             {showBalance ? (
               <p className="absolute bottom-[22px] right-[24px] text-[20px] font-semibold text-[rgba(255,251,251,0.99)]">
                 {`${vnd.format(wallet?.balance ?? PLACEHOLDER_BALANCE)} đ`}

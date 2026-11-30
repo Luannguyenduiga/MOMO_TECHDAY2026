@@ -24,7 +24,7 @@ export default function FeatureScreen({ title, subtitle, icon = spark, active = 
             <img src={icon} alt="" className="size-[32px]" />
           </div>
         </section>
-        <main className="mx-auto grid w-full max-w-[1100px] flex-1 items-start gap-6 px-10 py-10 md:grid-cols-2">
+        <main className="mx-auto grid w-full max-w-[1100px] flex-1 content-start items-start gap-6 px-10 py-10 md:grid-cols-2">
           {children}
         </main>
         {overlay}

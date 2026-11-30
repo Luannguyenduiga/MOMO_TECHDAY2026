@@ -27,6 +27,7 @@ import {
   verifyPin,
 } from '../api.js';
 import EmptyKoala from '../components/EmptyKoala.jsx';
+import blob from '../assets/figma/landing-blob.svg';
 
 export { F6Anomaly } from './Anomaly.jsx';
 export { F3Budget } from './Budget.jsx';
@@ -564,6 +565,7 @@ export function F1Ledger() {
 
   return (
     <FeatureScreen title="Sổ chi tiêu" subtitle="AI ghi chép, bạn chủ động." active="wallet">
+      <div className="flex flex-col gap-3.5 md:col-span-2">
       <div className="rounded-2xl bg-mauve p-4 text-white">
         <div className="flex items-center justify-between text-[11px] font-semibold">
           <span>
@@ -625,6 +627,7 @@ export function F1Ledger() {
       <div className="rounded-2xl bg-lav p-3 text-[12px] text-brand">
         ✓ AI tự phân loại giao dịch. Bạn có thể đổi nhóm bất cứ lúc nào.
       </div>
+      </div>
     </FeatureScreen>
   );
 }
@@ -641,7 +644,8 @@ function WeekView({ data, loading }) {
   const topIndex = data.days.reduce((best, d, i) => (d.amount > data.days[best].amount ? i : best), 0);
   const diff = data.total - data.prevTotal;
   return (
-    <>
+    <div className="grid gap-3.5 md:col-span-2 md:grid-cols-2 md:items-start">
+      <div className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-2.5 rounded-2xl bg-lav p-[18px]">
         <p className="text-[10px] font-bold text-brand">
           {dm(data.start)} – {dm(data.end)}
@@ -669,7 +673,9 @@ function WeekView({ data, loading }) {
           ))}
         </div>
       </div>
+      </div>
 
+      <div className="flex flex-col gap-3.5">
       <table className="w-full border-collapse text-[11px]">
         <thead>
           <tr className="text-left text-[10px] text-muted">
@@ -695,7 +701,8 @@ function WeekView({ data, loading }) {
           </tr>
         </tbody>
       </table>
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -711,7 +718,8 @@ function MonthView({ data, loading }) {
   const overBudget = stats.budgetRemaining < 0;
 
   return (
-    <>
+    <div className="grid gap-3.5 md:col-span-2 md:grid-cols-2 md:items-start">
+      <div className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-2.5 rounded-2xl bg-lav p-[18px]">
         <p className="text-[10px] font-bold text-brand">
           THÁNG {m} / {y}
@@ -751,7 +759,9 @@ function MonthView({ data, loading }) {
         </div>
         {!data.aiUsed && <p className="text-[10px] text-muted">Tóm tắt dự phòng · AI chưa kết nối</p>}
       </div>
+      </div>
 
+      <div className="flex flex-col gap-3.5">
       {down && (
         <Card tone="soft">
           <p className="text-[15px] font-bold text-ok">
@@ -768,7 +778,8 @@ function MonthView({ data, loading }) {
           <p className="text-[13px] text-muted">Tháng này chi {money(up.amount)} cho nhóm này.</p>
         </Card>
       )}
-    </>
+      </div>
+    </div>
   );
 }
 
@@ -784,10 +795,12 @@ export function F2Summary() {
 
   return (
     <FeatureScreen title="Tổng kết của bạn" subtitle="Hiểu tiền của mình qua từng tuần và tháng." active="chart">
-      <Segmented items={['Tuần này', 'Tháng này']} active={tab} onChange={setTab} />
+      <div className="flex flex-col gap-3.5 md:col-span-2">
+        <Segmented items={['Tuần này', 'Tháng này']} active={tab} onChange={setTab} />
 
-      {active.loading && <Loading>KHOANDA đang tổng kết…</Loading>}
-      <ErrorBox error={active.error} />
+        {active.loading && <Loading>KHOANDA đang tổng kết…</Loading>}
+        <ErrorBox error={active.error} />
+      </div>
 
       {tab === 0 ? (
         <WeekView data={week.data} loading={week.loading} />
@@ -875,7 +888,8 @@ export function F4Assistant() {
           </p>
         )}
 
-        <form onSubmit={sendMessage} className="sticky bottom-0 mt-auto flex items-center gap-2 rounded-2xl bg-soft p-2 md:bottom-4">
+        <div className="sticky bottom-0 mt-auto flex flex-col gap-1.5 bg-white pb-1 md:bottom-12">
+        <form onSubmit={sendMessage} className="flex items-center gap-2 rounded-2xl bg-soft p-2">
           <input
             value={input}
             onChange={(event) => setInput(event.target.value)}
@@ -895,6 +909,7 @@ export function F4Assistant() {
           </button>
         </form>
         <p className="text-[10px] text-muted">AI có thể nhầm. Hãy kiểm tra trước khi quyết định.</p>
+        </div>
       </div>
     </FeatureScreen>
   );
@@ -1404,7 +1419,7 @@ export function F7QuickCheck() {
       </p>
       </div>
 
-      <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-2 md:self-start">
       {imgResult && (
         <div className={`flex flex-col gap-2 rounded-2xl p-4 ${imgRisk.box}`}>
           <div className={`flex items-center justify-between text-[10px] font-semibold ${imgRisk.tone}`}>
@@ -1508,6 +1523,7 @@ export function F8ScamSupport() {
 
   return (
     <FeatureScreen title="Hỗ trợ khi bị lừa" subtitle="Bình tĩnh, tôi sẽ đồng hành cùng bạn." active="shield">
+      <div className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-2.5 rounded-2xl bg-blush p-4">
         <p className="text-[22px] font-bold text-ink">Bạn không có lỗi khi bị lừa.</p>
         <p className="text-[14px] text-danger">
@@ -1556,7 +1572,9 @@ export function F8ScamSupport() {
           {guide.source && <p className="text-[10px] text-muted">Nguồn: {guide.source}</p>}
         </div>
       )}
+      </div>
 
+      <div className="flex flex-col gap-3.5">
       <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-lav p-3.5">
         <p className="text-[14px] font-semibold text-ink">Báo cáo tài khoản lừa đảo</p>
         <Input
@@ -1592,6 +1610,7 @@ export function F8ScamSupport() {
       <p className="text-[10px] text-muted">
         KHOANDA không thể cam kết thu hồi tiền. Thông tin cá nhân không được công khai.
       </p>
+      </div>
     </FeatureScreen>
   );
 }
@@ -1638,51 +1657,75 @@ export function F9DemoMode() {
   ];
   return (
     <FeatureScreen title="Trải nghiệm dùng thử" subtitle="Khám phá an toàn, không dùng tiền thật." active="home">
-      <div className="flex flex-col gap-1.5 rounded-2xl bg-mauve p-4 text-white">
-        <p className="text-[10px] font-bold text-[#e8dff4]">CHỈ LÀ MÔ PHỎNG</p>
-        <p className="text-[23px] font-bold">Thử trước, an tâm hơn.</p>
-        <p className="text-[13px]">3 tháng giao dịch mẫu · 04–06/2026</p>
-        <div className="mt-1 flex gap-2.5 text-[18px] font-bold">
-          <p className="flex-1">144 giao dịch</p>
-          <p className="flex-1">0 đ tiền thật</p>
+      <div className="flex flex-col gap-3.5 md:col-span-2">
+      <div className="relative flex flex-col gap-1.5 overflow-hidden rounded-2xl bg-mauve p-4 text-white md:gap-3 md:rounded-3xl md:bg-lav md:p-10 md:text-[#694c9f]">
+        {/* Hoạ tiết đám mây như hero landing page (chỉ desktop) */}
+        <img
+          src={blob}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -left-[120px] -top-[100px] hidden w-[420px] max-w-none md:block"
+        />
+        <img
+          src={blob}
+          alt=""
+          aria-hidden="true"
+          className="pointer-events-none absolute -bottom-[120px] -right-[100px] hidden w-[420px] max-w-none rotate-180 md:block"
+        />
+        <div className="relative flex flex-col gap-1.5 md:gap-3">
+          <p className="text-[10px] font-bold text-[#e8dff4] md:text-[13px] md:text-mauve">CHỈ LÀ MÔ PHỎNG</p>
+          <p className="text-[23px] font-bold md:text-[44px] md:leading-[1.1] md:tracking-[-0.9px]">Thử trước, an tâm hơn.</p>
+          <p className="text-[13px] md:text-[16px] md:text-muted">3 tháng giao dịch mẫu · 04–06/2026</p>
+          <div className="mt-1 flex gap-2.5 text-[18px] font-bold md:mt-4 md:gap-12 md:text-[24px]">
+            <p className="flex-1 md:flex-none">144 giao dịch</p>
+            <p className="flex-1 md:flex-none">0 đ tiền thật</p>
+          </div>
+          {/* Nút CTA nằm trong hero trên desktop */}
+          <div className="hidden md:mt-6 md:block">
+            <Button onClick={startDemo} disabled={busy} className="md:inline-block md:w-auto md:px-7 md:py-3.5 md:text-[16px] md:shadow-[0_8px_20px_rgba(105,81,143,0.25)]">
+              {busy ? 'Đang mở…' : 'Bắt đầu dùng thử'}
+            </Button>
+          </div>
         </div>
       </div>
 
       <div className="rounded-2xl bg-lav p-3 text-[12px] text-brand">
         Không cần liên kết ngân hàng. Mọi thao tác trong chế độ này đều không phát sinh tiền thật.
       </div>
+      <ErrorBox error={error} />
+      <Button onClick={startDemo} disabled={busy} className="md:hidden">
+        {busy ? 'Đang mở…' : 'Bắt đầu dùng thử'}
+      </Button>
+      <div className="flex items-center justify-between text-[12px] font-semibold text-brand">
+        <span>Đặt lại dữ liệu mẫu</span>
+        <span className="font-bold">↺</span>
+      </div>
+      </div>
 
+      <div className="flex flex-col gap-3.5 md:col-span-2">
       <div className="flex items-center justify-between text-[14px]">
         <span className="font-semibold">Chọn tình huống để thử</span>
         <span className="font-bold">3 kịch bản</span>
       </div>
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-col gap-2.5 md:grid md:grid-cols-3 md:gap-6">
         {scenarios.map(({ title, desc, params }) => (
           <button
             key={title}
             type="button"
             disabled={busy}
             onClick={() => startDemo(`/f/5?${new URLSearchParams(params).toString()}`)}
-            className="text-left disabled:opacity-50"
+            className="text-left disabled:opacity-50 md:flex md:flex-col"
           >
-            <Card tone="soft" className="gap-1 p-3.5">
-              <div className="flex items-center justify-between text-[14px] font-semibold text-ink">
+            <Card tone="soft" className="gap-1 p-3.5 md:h-full md:flex-1 md:gap-3 md:rounded-2xl md:border md:border-line md:p-8">
+              <div className="flex items-center justify-between text-[14px] font-semibold text-ink md:text-[19px] md:font-bold">
                 <span>{title}</span>
                 <span className="font-bold">→</span>
               </div>
-              <p className="text-[12px] text-muted">{desc}</p>
+              <p className="text-[12px] text-muted md:text-[15px] md:leading-[1.6]">{desc}</p>
             </Card>
           </button>
         ))}
       </div>
-
-      <ErrorBox error={error} />
-      <Button onClick={startDemo} disabled={busy}>
-        {busy ? 'Đang mở…' : 'Bắt đầu dùng thử'}
-      </Button>
-      <div className="flex items-center justify-between text-[12px] font-semibold text-brand">
-        <span>Đặt lại dữ liệu mẫu</span>
-        <span className="font-bold">↺</span>
       </div>
     </FeatureScreen>
   );
