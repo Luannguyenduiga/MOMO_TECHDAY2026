@@ -10,7 +10,7 @@ import { CATEGORY_NAME, loadWeeks } from '../weekly.js';
 import bell from '../assets/figma/bell.svg';
 import cardUnion from '../assets/figma/card-union.svg';
 import plusIcon from '../assets/figma/plus.svg';
-import { quickActions } from '../components/DesktopActions.jsx';
+import { quickActions } from '../components/quickActions.js';
 import amazon from '../assets/figma/amazon.svg';
 import EmptyKoala from '../components/EmptyKoala.jsx';
 

@@ -821,6 +821,12 @@ export function F4Assistant() {
   const [input, setInput] = useState('');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState('');
+  // Mốc cuối đoạn hội thoại: tự cuộn tới đây khi có tin nhắn mới (cả mobile lẫn desktop)
+  const endRef = useRef(null);
+
+  useEffect(() => {
+    endRef.current?.scrollIntoView({ behavior: 'smooth', block: 'end' });
+  }, [messages, loading, error]);
 
   async function sendMessage(event, suggestedMessage) {
     event?.preventDefault();
@@ -887,6 +893,8 @@ export function F4Assistant() {
             {error}
           </p>
         )}
+        {/* scroll-mb: chừa chỗ cho thanh nhập câu hỏi đang dính đáy, để tin cuối không bị che */}
+        <div ref={endRef} aria-hidden="true" className="scroll-mb-40" />
 
         <div className="sticky bottom-0 mt-auto flex flex-col gap-1.5 bg-white pb-1 md:bottom-12">
         <form onSubmit={sendMessage} className="flex items-center gap-2 rounded-2xl bg-soft p-2">

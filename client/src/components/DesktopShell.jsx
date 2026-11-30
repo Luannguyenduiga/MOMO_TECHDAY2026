@@ -2,15 +2,9 @@ import { Link, useLocation } from 'react-router-dom';
 import Phone from './Phone.jsx';
 import useIsDesktop from './useIsDesktop.js';
 import { DesktopFeatureMenu, DesktopUserActions } from './DesktopActions.jsx';
+import { desktopNavItems } from './desktopNav.js';
 import mascot from '../assets/figma/landing-mascot.svg';
 
-// Same destinations as the phone BottomNav, shown as plain text (no icons).
-export const desktopNavItems = [
-  { key: 'home', label: 'Trang chủ', to: '/home' },
-  { key: 'wallet', label: 'Sổ chi tiêu', to: '/f/1' },
-  { key: 'chart', label: 'Kế hoạch', to: '/f/3' },
-  { key: 'shield', label: 'An toàn', to: '/f/5' },
-];
 
 // Top bar on desktop, the same on every screen: koala logo on the left,
 // nav and the Tính năng menu in the middle, notification bell and avatar on the right.
