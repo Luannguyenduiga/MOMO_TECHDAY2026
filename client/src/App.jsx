@@ -23,6 +23,7 @@ import {
 import UploadStatement from './screens/UploadStatement.jsx';
 import LandingPage from './screens/LandingPage.jsx';
 import ScanQr from './screens/ScanQr.jsx';
+import TopupScreen from './screens/Topup.jsx';
 
 const features = [
   F1Ledger,
@@ -51,6 +52,7 @@ export default function App() {
       <Route path="/face-id" element={<FaceIdScreen />} />
       <Route path="/notifications" element={<NotificationsScreen />} />
       <Route path="/scan-qr" element={<ScanQr />} />
+      <Route path="/topup" element={<TopupScreen />} />
       {features.map((Feature, i) => (
         <Route key={i} path={`/f/${i + 1}`} element={<Feature />} />
       ))}

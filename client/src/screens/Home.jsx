@@ -11,14 +11,13 @@ import actionTransfer from '../assets/figma/action-transfer.svg';
 import actionAssistant from '../assets/figma/action-assistant.svg';
 import actionScanQr from '../assets/figma/action-scan-qr.svg';
 import actionMore from '../assets/figma/action-more.svg';
-import glyphBill from '../assets/figma/glyph-bill.svg';
 import actionSmartWallet from '../assets/figma/action-smart-wallet.svg';
 import amazon from '../assets/figma/amazon.svg';
 
 // `icon` is the 43px circle; `glyph` is the white-ish symbol drawn centred on top of it.
 const quickActions = [
   { label: 'Transfer', icon: actionTransfer, to: '/f/5' },
-  { label: 'Bill', icon: actionMore, glyph: glyphBill, glyphClass: 'h-[25px] w-[18px]' },
+  { label: 'Nạp tiền', icon: actionMore, glyphText: '+', to: '/topup' },
   { label: 'Hỏi AI', icon: actionAssistant, to: '/f/4' },
   { label: 'Scan QR', icon: actionScanQr, to: '/scan-qr' },
   { label: 'Smart Wallet', icon: actionSmartWallet, to: '/explore' },
@@ -174,6 +173,11 @@ export default function Home() {
                       alt=""
                       className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ${action.glyphClass}`}
                     />
+                  )}
+                  {action.glyphText && (
+                    <span className="absolute inset-0 flex items-center justify-center text-[24px] font-bold leading-none text-white">
+                      {action.glyphText}
+                    </span>
                   )}
                 </div>
                 <span className="whitespace-nowrap text-[10px] text-[#454545]">{action.label}</span>
