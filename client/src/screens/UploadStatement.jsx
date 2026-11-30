@@ -79,6 +79,7 @@ export default function UploadStatement() {
       subtitle="Tải ảnh để KHOANDA kiểm tra giúp bạn."
       active="shield"
     >
+      <div className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-1">
         <p className="text-[21px] font-bold text-ink">Ảnh này là gì?</p>
         <p className="text-[13px] text-muted">Chọn loại tài liệu rồi tải ảnh chụp hoặc ảnh màn hình.</p>
@@ -132,6 +133,12 @@ export default function UploadStatement() {
         {status === 'uploading' ? 'Đang phân tích…' : 'Gửi và phân tích'}
       </button>
 
+      <p className="text-[10px] text-muted">
+        AI có thể nhầm. Hãy kiểm tra trước khi quyết định.
+      </p>
+      </div>
+
+      <div className="flex flex-col gap-3.5">
       {result && level && (
         <div className={`flex flex-col gap-2 rounded-2xl p-4 ${level.box}`}>
           <div className={`flex items-center justify-between text-[10px] font-semibold ${level.tone}`}>
@@ -157,9 +164,7 @@ export default function UploadStatement() {
         </div>
       )}
 
-      <p className="text-[10px] text-muted">
-        AI có thể nhầm. Hãy kiểm tra trước khi quyết định.
-      </p>
+      </div>
     </FeatureScreen>
   );
 }

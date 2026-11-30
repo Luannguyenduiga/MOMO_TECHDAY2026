@@ -2,9 +2,24 @@ import { Link } from 'react-router-dom';
 import Phone, { StatusBar } from '../components/Phone.jsx';
 import mascot from '../assets/figma/landing-mascot.svg';
 import blob from '../assets/figma/landing-blob.svg';
+import LandingDesktop from './LandingDesktop.jsx';
+
+// Landing page: phone layout below the md breakpoint, desktop layout from md up.
+export default function LandingPage() {
+  return (
+    <>
+      <div className="md:hidden">
+        <LandingMobile />
+      </div>
+      <div className="hidden md:block">
+        <LandingDesktop />
+      </div>
+    </>
+  );
+}
 
 // Landing screen laid out to match the Figma "Landing page" frame (390 x 844).
-export default function LandingPage() {
+function LandingMobile() {
   return (
     <Phone>
       <StatusBar tone="white" />

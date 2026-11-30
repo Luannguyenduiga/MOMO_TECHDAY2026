@@ -1,7 +1,7 @@
 import { useEffect, useRef, useState } from 'react';
 import { Link, useNavigate, useSearchParams } from 'react-router-dom';
 import FeatureScreen from '../components/FeatureScreen.jsx';
-import { saveLastCheck } from '../lastCheck.js';
+import { readLastCheck, saveLastCheck } from '../lastCheck.js';
 import { dm, loadWeeks } from '../weekly.js';
 import { canUseFaceId, faceIdToken } from '../webauthn.js';
 import {
@@ -25,6 +25,7 @@ import {
   uploadQuickCheck,
   verifyPin,
 } from '../api.js';
+import EmptyKoala from '../components/EmptyKoala.jsx';
 
 export { F6Anomaly } from './Anomaly.jsx';
 export { F3Budget } from './Budget.jsx';
@@ -489,21 +490,6 @@ export function F1Ledger() {
         </p>
       </div>
 
-      <Link
-        to="/f/11"
-        className="flex items-center gap-3 rounded-xl bg-lav p-3.5 text-left text-[14px] font-bold text-brand"
-      >
-        {/* Kính lúp soi tờ giấy */}
-        <svg width="26" height="26" viewBox="0 0 26 26" fill="none" aria-hidden="true" className="shrink-0">
-          <path d="M5 2.5h9l4 4v8" stroke="currentColor" strokeWidth="1.6" strokeLinejoin="round" />
-          <path d="M5 2.5v15.5" stroke="currentColor" strokeWidth="1.6" />
-          <path d="M8 9.5h5M8 12.5h3" stroke="currentColor" strokeWidth="1.3" strokeLinecap="round" />
-          <circle cx="17.5" cy="16.5" r="4.2" stroke="currentColor" strokeWidth="1.6" />
-          <path d="M20.5 19.5l3.2 3.2" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" />
-        </svg>
-        <span>Soi hóa đơn / sao kê</span>
-      </Link>
-
       <Segmented items={['Tất cả', 'Theo nhóm']} active={tab} onChange={setTab} />
 
       {loading && <Loading>Đang tải giao dịch…</Loading>}
@@ -760,7 +746,7 @@ export function F4Assistant() {
 
   return (
     <FeatureScreen title="Hỏi trợ lý" subtitle="KHOANDA · Dựa trên dữ liệu của bạn" active="home">
-      <div className="flex flex-col gap-2.5">
+      <div className="flex flex-1 flex-col gap-2.5 md:col-span-2 md:min-h-[calc(100vh-260px)]">
         <Card tone="lav" className="text-[12px] text-brand">
           ✧ Tôi có thể giúp bạn hiểu chi tiêu, lập kế hoạch và nhận diện dấu hiệu rủi ro.
         </Card>
@@ -768,7 +754,7 @@ export function F4Assistant() {
           <button
             type="button"
             onClick={(event) => sendMessage(event, 'Tháng này tiền ăn của mình bao nhiêu?')}
-            className="rounded-xl bg-lav p-[13px] text-left text-[13px] font-bold text-brand"
+            className="self-end rounded-xl bg-lav p-[13px] text-left text-[13px] font-bold text-brand"
           >
             Tháng này tiền ăn của mình bao nhiêu?
           </button>
@@ -777,7 +763,7 @@ export function F4Assistant() {
         {messages.map((message, index) => (
           <div
             key={`${message.role}-${index}`}
-            className={`max-w-[92%] rounded-2xl p-3.5 text-[14px] ${
+            className={`max-w-[92%] rounded-2xl p-3.5 text-[14px] md:max-w-[60%] ${
               message.role === 'user'
                 ? 'self-end bg-mauve font-semibold text-white'
                 : 'self-start bg-lav text-ink'
@@ -800,7 +786,7 @@ export function F4Assistant() {
           </p>
         )}
 
-        <form onSubmit={sendMessage} className="flex items-center gap-2 rounded-2xl bg-soft p-2">
+        <form onSubmit={sendMessage} className="sticky bottom-0 mt-auto flex items-center gap-2 rounded-2xl bg-soft p-2 md:bottom-4">
           <input
             value={input}
             onChange={(event) => setInput(event.target.value)}
@@ -934,6 +920,7 @@ export function F5PreTransfer() {
       saveLastCheck({
         recipient: { account: form.account.trim(), bank: form.bank, name: form.name.trim() },
         amount,
+        note: form.note.trim(),
         result: res,
         at: Date.now(),
       });
@@ -961,6 +948,9 @@ export function F5PreTransfer() {
         ...(action === 'vault' ? { holdHours, webauthnToken } : {}),
       });
       setDone(res);
+      // Ghi lại kết quả xử lý để F6 biết giao dịch này đã xong
+      const last = readLastCheck();
+      if (last) saveLastCheck({ ...last, outcome: res.status });
     } catch (err) {
       setError(err);
       // Lượt kiểm tra hết hạn / đã dùng: phải kiểm tra lại
@@ -1010,8 +1000,10 @@ export function F5PreTransfer() {
             Kiểm tra giao dịch khác
           </Button>
         </div>
-      ) : step === 'form' ? (
-        <form onSubmit={openConfirm} className="flex flex-col gap-3.5">
+      ) : (
+        <>
+        <form onSubmit={openConfirm} className={`flex flex-col gap-3.5 ${step !== 'form' ? 'hidden md:flex' : ''}`}>
+          <fieldset disabled={step !== 'form'} className="contents">
           <div className="flex flex-col gap-1">
             <p className="text-[21px] font-bold text-ink">Kiểm tra trước một bước</p>
             <p className="text-[13px] text-muted">
@@ -1056,16 +1048,19 @@ export function F5PreTransfer() {
             onChange={set('sourceUrl')}
             placeholder="https://..."
           />
-          <ErrorBox error={error} />
+          {step === 'form' && <ErrorBox error={error} />}
+          </fieldset>
+          {step === 'form' && (
           <Button type="submit" disabled={busy || confirming || !amount || !form.account || !form.name}>
             {busy ? 'Đang kiểm tra…' : 'Kiểm tra giao dịch'}
           </Button>
+          )}
           <p className="text-[11px] text-muted">
             Chưa chuyển tiền ở bước này. Kết quả chỉ hỗ trợ đánh giá rủi ro, không bảo đảm an toàn.
           </p>
         </form>
-      ) : (
-        <>
+        {step !== 'form' && (
+        <div className="flex flex-col gap-3.5">
           <div className={`flex flex-col gap-1.5 rounded-2xl p-4 ${risk.box}`}>
             <div className="flex items-center justify-between">
               <p className={`text-[11px] font-bold ${risk.tone}`}>{risk.label}</p>
@@ -1135,6 +1130,8 @@ export function F5PreTransfer() {
               </button>
             </>
           )}
+        </div>
+        )}
         </>
       )}
     </FeatureScreen>
@@ -1224,11 +1221,13 @@ export function F7QuickCheck() {
 
   return (
     <FeatureScreen title="Kiểm nhanh" subtitle="Kiểm chứng trước khi tin." active="shield">
-      <div className="flex flex-col gap-1">
+      <div className="flex flex-col gap-1 md:col-span-2">
         <p className="text-[21px] font-bold text-ink">Có gì khiến bạn băn khoăn?</p>
         <p className="text-[13px] text-muted">Dán link hoặc tải ảnh lời mời, quảng cáo hay trang bán hàng.</p>
       </div>
 
+      {/* Cột trái: nhập link và ảnh. Cột phải: kết quả kiểm tra (trên desktop). */}
+      <div className="flex flex-col gap-3.5">
       <form onSubmit={submit} className="flex flex-col gap-3">
         <Input
           label="Link cần kiểm tra"
@@ -1260,7 +1259,12 @@ export function F7QuickCheck() {
         />
       </label>
       <ErrorBox error={imgError} />
+      <p className="text-[10px] text-muted">
+        Đánh giá từ nội dung bạn cung cấp, không phải kết luận pháp lý.
+      </p>
+      </div>
 
+      <div className="flex flex-col gap-3.5">
       {imgResult && (
         <div className={`flex flex-col gap-2 rounded-2xl p-4 ${imgRisk.box}`}>
           <div className={`flex items-center justify-between text-[10px] font-semibold ${imgRisk.tone}`}>
@@ -1328,9 +1332,7 @@ export function F7QuickCheck() {
         </Card>
       )}
 
-      <p className="text-[10px] text-muted">
-        Đánh giá từ nội dung bạn cung cấp, không phải kết luận pháp lý.
-      </p>
+      </div>
     </FeatureScreen>
   );
 }
@@ -1662,7 +1664,8 @@ export function F10Vault() {
   const shown = showAll ? items : holding.length ? holding : items.slice(0, 3);
 
   return (
-    <FeatureScreen title="Két an toàn" subtitle="Cho quyết định thêm thời gian." active="wallet">
+    <FeatureScreen title="Két an toàn" subtitle="Cho quyết định thêm thời gian." active="shield">
+      <div className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-1.5 rounded-2xl bg-mauve p-[18px] text-white">
         <p className="text-[10px] font-bold text-[#e8dff4]">SỐ DƯ KÉT</p>
         <p className="text-[30px] font-bold">{wallet ? money(wallet.vaultBalance) : '—'}</p>
@@ -1718,6 +1721,9 @@ export function F10Vault() {
         người nhận.
       </div>
 
+      </div>
+
+      <div className="flex flex-col gap-3.5">
       <div className="flex items-center justify-between text-[15px]">
         <span className="font-semibold">Khoản trong két</span>
         {items.length > shown.length || showAll ? (
@@ -1729,7 +1735,7 @@ export function F10Vault() {
       {loading && <Loading />}
       <ErrorBox error={error} />
       {!loading && !error && items.length === 0 && (
-        <Loading>Két đang trống. Khi gặp cảnh báo rủi ro, hãy chọn “Gửi nhờ vào két”.</Loading>
+        <EmptyKoala>Két đang trống. Khi gặp cảnh báo rủi ro, hãy chọn “Gửi nhờ vào két”.</EmptyKoala>
       )}
       {shown.map((item) => (
         <VaultItem key={item.id} item={item} onRelease={onRelease} />
@@ -1740,6 +1746,7 @@ export function F10Vault() {
         Khi gặp cảnh báo rủi ro cao, chọn “Gửi nhờ vào két”. Bạn tự chọn thời gian chờ; AI tiếp
         tục kiểm tra trong lúc chờ.
       </p>
+      </div>
     </FeatureScreen>
   );
 }

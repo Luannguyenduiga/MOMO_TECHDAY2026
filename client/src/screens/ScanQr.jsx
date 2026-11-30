@@ -115,12 +115,16 @@ export default function ScanQr() {
 
   return (
     <FeatureScreen title="Quét mã chuyển khoản" subtitle="Quét mã VietQR để điền sẵn người nhận." active="home">
+      <div className="flex flex-col gap-3.5">
       <div className="relative aspect-square w-full overflow-hidden rounded-2xl bg-ink">
         <video ref={videoRef} playsInline muted className="size-full object-cover" />
         <div className="pointer-events-none absolute inset-[18%] rounded-2xl border-2 border-white/80" />
       </div>
       <canvas ref={canvasRef} className="hidden" />
 
+      </div>
+
+      <div className="flex flex-col gap-3.5">
       {status && <p className="text-center text-[13px] font-semibold text-brand">{status}</p>}
       {error && <p className="text-[12px] text-danger">{error.message}</p>}
 
@@ -141,6 +145,7 @@ export default function ScanQr() {
       <Link to="/f/5" className="text-center text-[13px] font-semibold text-brand">
         Nhập thông tin thủ công →
       </Link>
+      </div>
     </FeatureScreen>
   );
 }

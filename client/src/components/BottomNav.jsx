@@ -1,4 +1,5 @@
 import { Link } from 'react-router-dom';
+import useIsDesktop from './useIsDesktop.js';
 import iconHome from '../assets/figma/nav-home.svg';
 import iconWallet from '../assets/figma/nav-wallet.svg';
 import iconChart from '../assets/figma/nav-chart.svg';
@@ -13,6 +14,9 @@ const items = [
 
 // Bottom tab bar shared by all screens. `active` is the key of the highlighted tab.
 export default function BottomNav({ active }) {
+  const isDesktop = useIsDesktop();
+  // On desktop the page uses the text nav in DesktopHeader instead.
+  if (isDesktop) return null;
   return (
     <div className="shrink-0 border-t border-line bg-white px-5 pb-3 pt-2.5">
       <nav className="flex items-center justify-between">

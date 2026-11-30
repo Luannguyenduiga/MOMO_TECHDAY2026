@@ -1,3 +1,5 @@
+import useIsDesktop from './useIsDesktop.js';
+
 // Phone-sized screen frame (390 x 844 in Figma). Full width on small screens.
 export default function Phone({ children }) {
   return (
@@ -11,6 +13,8 @@ export default function Phone({ children }) {
 
 // Status bar: the Figma design includes a faux 9:41 clock pill.
 export function StatusBar({ tone = 'light' }) {
+  const isDesktop = useIsDesktop();
+  if (isDesktop) return null;
   return (
     <div
       className={`flex h-[44px] shrink-0 items-center justify-between px-[22px] ${

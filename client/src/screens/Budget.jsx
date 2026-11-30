@@ -1,6 +1,7 @@
 import { useEffect, useState } from 'react';
 import FeatureScreen from '../components/FeatureScreen.jsx';
 import { getBudget, setBudget } from '../api.js';
+import EmptyKoala from '../components/EmptyKoala.jsx';
 
 const vnd = new Intl.NumberFormat('vi-VN');
 const money = (n) => `${vnd.format(n ?? 0)} đ`;
@@ -69,6 +70,7 @@ export function F3Budget() {
 
   return (
     <FeatureScreen title="Ngân sách & mục tiêu" subtitle="Từng bước đến điều bạn muốn." active="chart">
+      <div className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-1.5 rounded-2xl bg-mauve p-4 text-white">
         <div className="flex items-center justify-between text-[10px] font-semibold">
           <span>NGÂN SÁCH THÁNG {data?.month ?? '…'}</span>
@@ -110,11 +112,13 @@ export function F3Budget() {
       )}
 
       {error && <p className="text-[12px] text-danger">{error.message}</p>}
+      </div>
 
+      <div className="flex flex-col gap-3.5">
       <div className="flex flex-col gap-2.5">
         <h2 className="text-[15px] font-semibold">Chi theo nhóm tháng này</h2>
         {data && data.byCategory.length === 0 && (
-          <p className="text-[12px] text-muted">Chưa có khoản chi nào trong tháng.</p>
+          <EmptyKoala compact>Chưa có khoản chi nào trong tháng.</EmptyKoala>
         )}
         {data?.byCategory.map((c) => (
           <div key={c.category} className="flex items-center justify-between text-[12px]">
@@ -135,6 +139,7 @@ export function F3Budget() {
       <p className="text-[10px] text-muted">
         Phần trăm so với tháng trước. Ngân sách hiện đặt cho cả tháng, chưa chia theo nhóm.
       </p>
+      </div>
     </FeatureScreen>
   );
 }

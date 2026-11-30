@@ -12,6 +12,7 @@ import {
   setPin,
   verifyRegistration,
 } from '../api.js';
+import EmptyKoala from '../components/EmptyKoala.jsx';
 
 const PIN_RE = /^\d{6}$/;
 
@@ -37,7 +38,7 @@ export function ProfileScreen() {
   }
 
   return (
-    <AuthShell title="Hồ sơ / Cài đặt" subtitle={me ? `${me.name} · ${me.email}` : 'Đang tải…'} onBack={() => navigate('/home')}>
+    <AuthShell title="Hồ sơ / Cài đặt" subtitle={me ? `${me.name} · ${me.email}` : 'Đang tải…'} onBack={() => navigate('/home')} withNav wide>
       <ErrorText>{error}</ErrorText>
       <div className="flex items-center gap-3.5 rounded-2xl bg-lav p-4">
         <Avatar name={me?.name} seed={me?.id} size={64} />
@@ -243,10 +244,10 @@ export function NotificationsScreen() {
   }
 
   return (
-    <AuthShell title="Thông báo" subtitle="Nhắc nhở và cảnh báo mới nhất." onBack={() => navigate('/home')}>
+    <AuthShell title="Thông báo" subtitle="Nhắc nhở và cảnh báo mới nhất." onBack={() => navigate('/home')} withNav wide>
       <ErrorText>{error}</ErrorText>
       {items === null && !error && <p className="text-[12px] text-muted">Đang tải…</p>}
-      {items?.length === 0 && <p className="text-[12px] text-muted">Chưa có thông báo nào.</p>}
+      {items?.length === 0 && <EmptyKoala>Chưa có thông báo nào.</EmptyKoala>}
       <div className="flex flex-col gap-2.5">
         {items?.map((n) => (
           <button

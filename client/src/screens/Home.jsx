@@ -1,29 +1,19 @@
 import { useEffect, useState } from 'react';
 import { Link } from 'react-router-dom';
-import Phone, { StatusBar } from '../components/Phone.jsx';
+import { StatusBar } from '../components/Phone.jsx';
+import { ScreenFrame } from '../components/DesktopShell.jsx';
+import useIsDesktop from '../components/useIsDesktop.js';
 import BottomNav from '../components/BottomNav.jsx';
 import { getMe, getNotifications, getTransactions, getWallet } from '../api.js';
 import Avatar from '../components/Avatar.jsx';
 import { CATEGORY_NAME, loadWeeks } from '../weekly.js';
 import bell from '../assets/figma/bell.svg';
 import cardUnion from '../assets/figma/card-union.svg';
-import actionTransfer from '../assets/figma/action-transfer.svg';
-import actionAssistant from '../assets/figma/action-assistant.svg';
-import actionScanQr from '../assets/figma/action-scan-qr.svg';
-import actionMore from '../assets/figma/action-more.svg';
-import glyphBill from '../assets/figma/glyph-bill.svg';
-import actionSmartWallet from '../assets/figma/action-smart-wallet.svg';
+import { quickActions } from '../components/DesktopActions.jsx';
 import amazon from '../assets/figma/amazon.svg';
+import EmptyKoala from '../components/EmptyKoala.jsx';
 
 // `icon` is the 43px circle; `glyph` is the white-ish symbol drawn centred on top of it.
-const quickActions = [
-  { label: 'Transfer', icon: actionTransfer, to: '/f/5' },
-  { label: 'Bill', icon: actionMore, glyph: glyphBill, glyphClass: 'h-[25px] w-[18px]' },
-  { label: 'Hỏi AI', icon: actionAssistant, to: '/f/4' },
-  { label: 'Scan QR', icon: actionScanQr, to: '/scan-qr' },
-  { label: 'Smart Wallet', icon: actionSmartWallet, to: '/explore' },
-];
-
 const vnd = new Intl.NumberFormat('vi-VN');
 
 // Số tạm để xem trước giao diện khi chưa có số dư thật từ API. Xoá khi nối xong.
@@ -40,13 +30,24 @@ function formatDate(iso) {
 
 // Lấy số dư và vài giao dịch mới nhất từ backend.
 function useHomeData() {
-  const [state, setState] = useState({ wallet: null, transactions: [], error: null, loading: true });
+  const [state, setState] = useState({
+    wallet: null,
+    transactions: [],
+    error: null,
+    loading: true,
+  });
 
   useEffect(() => {
     let cancelled = false;
     Promise.all([getWallet(), getTransactions()])
       .then(([wallet, txs]) => {
-        if (!cancelled) setState({ wallet, transactions: txs.slice(0, 3), error: null, loading: false });
+        if (!cancelled)
+          setState({
+            wallet,
+            transactions: txs.slice(0, 3),
+            error: null,
+            loading: false,
+          });
       })
       .catch((error) => {
         if (!cancelled) setState((s) => ({ ...s, error, loading: false }));
@@ -64,7 +65,9 @@ export default function Home() {
   const [showBalance, setShowBalance] = useState(false);
   const [week, setWeek] = useState(null);
   useEffect(() => {
-    loadWeeks().then(setWeek).catch(() => setWeek(null));
+    loadWeeks()
+      .then(setWeek)
+      .catch(() => setWeek(null));
   }, []);
   // Nhóm thay đổi nhiều nhất so với tuần trước (theo số tiền)
   const driver = week?.categories
@@ -73,7 +76,9 @@ export default function Home() {
     .sort((a, b) => Math.abs(b.diff) - Math.abs(a.diff))[0];
   const [me, setMe] = useState(null);
   useEffect(() => {
-    getMe().then(setMe).catch(() => setMe(null));
+    getMe()
+      .then(setMe)
+      .catch(() => setMe(null));
   }, []);
   const [bellOpen, setBellOpen] = useState(false);
   const [notifs, setNotifs] = useState(null);
@@ -81,46 +86,69 @@ export default function Home() {
   // Tải thông báo lần đầu khi mở popup
   useEffect(() => {
     if (bellOpen && notifs === null) {
-      getNotifications().then(setNotifs).catch(() => setNotifs([]));
+      getNotifications()
+        .then(setNotifs)
+        .catch(() => setNotifs([]));
     }
   }, [bellOpen, notifs]);
 
+  // Nút thông báo và avatar: trên desktop nằm ở thanh trên cùng, trên điện thoại nằm trong phần chào
+  const isDesktop = useIsDesktop();
+  const bellButton = (
+    <button
+      type="button"
+      onClick={() => setBellOpen((v) => !v)}
+      aria-label="Thông báo"
+      aria-expanded={bellOpen}
+      className={
+        isDesktop
+          ? 'flex size-[38px] items-center justify-center rounded-full bg-lav'
+          : 'absolute right-[84px] top-[30px] flex size-[38px] items-center justify-center rounded-full bg-white/70'
+      }
+    >
+      <img src={bell} alt="" className="size-[20px]" />
+    </button>
+  );
+  const avatarLink = (
+    <Link
+      to="/profile"
+      aria-label="Hồ sơ và cài đặt"
+      className={
+        isDesktop
+          ? 'size-[46px] rounded-full'
+          : 'absolute right-[22px] top-[26px] size-[46px] rounded-full'
+      }
+    >
+      <Avatar name={me?.name} seed={me?.id} size={46} />
+    </Link>
+  );
+
   return (
-    <Phone>
+    <ScreenFrame active="home">
       <StatusBar />
 
-      <div className="flex-1 overflow-y-auto">
+      <div className="flex-1 overflow-y-auto md:grid md:flex-none md:grid-cols-2 md:items-start md:gap-x-8 md:gap-y-6 md:px-10 md:pb-10 md:pt-6">
         {/* Greeting header */}
-        <section className="relative h-[150px] overflow-hidden bg-lav">
+        <section className="relative h-[150px] overflow-hidden bg-lav md:col-span-2 md:h-[190px] md:rounded-3xl">
           <div className="absolute -top-10 left-1/2 h-[170px] w-[420px] -translate-x-1/2 rounded-[50%] bg-[#e9e0f5]" />
-          <div className="absolute left-[22px] top-[26px]">
-            <h1 className="text-[22px] font-bold leading-[normal] tracking-[-0.44px] text-[#333]">
-              Hi {me?.name ? me.name.trim().split(/\s+/).pop() : '…'}
+          <div className="absolute left-[22px] top-[26px] md:left-10 md:top-10">
+            <h1 className="text-[22px] font-bold leading-[normal] tracking-[-0.44px] text-[#333] md:text-[34px] md:tracking-[-0.8px]">
+              Chào {me?.name ? me.name.trim().split(/\s+/).pop() : '…'}
             </h1>
-            <p className="mt-1 text-[12px] leading-[normal] text-mauve">
-              Invest Smarter, Not Harder.
+            <p className="mt-1 text-[12px] leading-[normal] text-mauve md:mt-2 md:text-[15px]">
+              Tài chính rõ ràng. An tâm mỗi ngày.
             </p>
           </div>
-          <button
-            type="button"
-            onClick={() => setBellOpen((v) => !v)}
-            aria-label="Thông báo"
-            aria-expanded={bellOpen}
-            className="absolute right-[84px] top-[30px] flex size-[38px] items-center justify-center rounded-full bg-white/70"
-          >
-            <img src={bell} alt="" className="size-[20px]" />
-          </button>
-          <Link
-            to="/profile"
-            aria-label="Hồ sơ và cài đặt"
-            className="absolute right-[22px] top-[26px] size-[46px] rounded-full"
-          >
-            <Avatar name={me?.name} seed={me?.id} size={46} />
-          </Link>
+          {!isDesktop && (
+            <>
+              {bellButton}
+              {avatarLink}
+            </>
+          )}
         </section>
 
         {/* Balance card with pink backdrop */}
-        <section className="relative mx-4 mt-2 h-[190px]">
+        <section className="relative mx-4 mt-2 h-[190px] md:mx-0 md:mt-0 md:h-[200px]">
           <img
             src={cardUnion}
             alt=""
@@ -128,7 +156,7 @@ export default function Home() {
           />
           <div className="absolute inset-x-0 top-[22px] h-[155px] overflow-hidden rounded-[29px] bg-mauve shadow-[0_5px_5px_rgba(152,131,193,0.18)]">
             <p className="absolute left-[28px] top-[34px] text-[14px] font-semibold leading-[14px] text-[#fffbfb]">
-              Total balance
+              Tổng số dư
             </p>
             {showBalance ? (
               <p className="absolute bottom-[22px] right-[24px] text-[20px] font-semibold text-[rgba(255,251,251,0.99)]">
@@ -147,12 +175,32 @@ export default function Home() {
               className="absolute bottom-[20px] left-[20px] flex size-[28px] items-center justify-center rounded-full text-white"
             >
               {showBalance ? (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
                   <path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z" />
                   <circle cx="12" cy="12" r="3" />
                 </svg>
               ) : (
-                <svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="1.8" strokeLinecap="round" strokeLinejoin="round" aria-hidden="true">
+                <svg
+                  width="20"
+                  height="20"
+                  viewBox="0 0 24 24"
+                  fill="none"
+                  stroke="currentColor"
+                  strokeWidth="1.8"
+                  strokeLinecap="round"
+                  strokeLinejoin="round"
+                  aria-hidden="true"
+                >
                   <path d="M2 9.5q10 7.5 20 0" />
                   <path d="M6 12.5l-1.5 2.2M12 14.5v2.6M18 12.5l1.5 2.2" />
                 </svg>
@@ -162,7 +210,7 @@ export default function Home() {
         </section>
 
         {/* Quick actions */}
-        <section className="mx-[19px] mt-6 flex justify-between">
+        <section className="mx-[19px] mt-6 flex justify-between md:hidden">
           {quickActions.map((action) => {
             const content = (
               <>
@@ -193,19 +241,16 @@ export default function Home() {
         </section>
 
         {/* Tổng kết tuần này (F2) */}
-        <section className="mt-6 px-[19px]">
+        <section className="mt-6 px-[19px] md:mt-0 md:px-0">
           <div className="flex items-center justify-between">
             <h2 className="text-[21px] font-semibold tracking-[-0.42px] text-[rgba(51,51,51,0.94)]">
               Tổng kết tuần này
             </h2>
             <Link to="/f/2" className="text-[11px] font-semibold text-mauve">
-              See all
+              Xem tất cả
             </Link>
           </div>
-          <Link
-            to="/f/2"
-            className="mt-3 flex flex-col gap-1 rounded-2xl bg-lav p-4"
-          >
+          <Link to="/f/2" className="mt-3 flex flex-col gap-1 rounded-2xl bg-lav p-4">
             {week ? (
               <>
                 <p className="text-[14px] font-semibold text-ink">
@@ -219,7 +264,8 @@ export default function Home() {
                 {driver && (
                   <p className="text-[12px] text-muted">
                     {CATEGORY_NAME[driver.category] ?? driver.category}{' '}
-                    {driver.diff < 0 ? 'giảm' : 'tăng'} {vnd.format(Math.abs(driver.diff))} đ so với tuần trước.
+                    {driver.diff < 0 ? 'giảm' : 'tăng'} {vnd.format(Math.abs(driver.diff))} đ so với
+                    tuần trước.
                   </p>
                 )}
               </>
@@ -230,13 +276,13 @@ export default function Home() {
         </section>
 
         {/* Transactions */}
-        <section className="mt-6 px-4 pb-4">
+        <section className="mt-6 px-4 pb-4 md:mt-0 md:rounded-2xl md:border md:border-line md:bg-white md:p-6">
           <div className="flex items-center justify-between px-[3px]">
             <h2 className="text-[21px] font-semibold tracking-[-0.42px] text-[rgba(51,51,51,0.94)]">
-              Transaction
+              Giao dịch
             </h2>
             <Link to="/f/1" className="text-[11px] font-semibold text-mauve">
-              See all
+              Xem tất cả
             </Link>
           </div>
           {error && (
@@ -244,9 +290,7 @@ export default function Home() {
               Không tải được dữ liệu: {error.message}
             </p>
           )}
-          {!error && loading && (
-            <p className="mt-3 text-[12px] text-mauve">Đang tải giao dịch…</p>
-          )}
+          {!error && loading && <p className="mt-3 text-[12px] text-mauve">Đang tải giao dịch…</p>}
           {transactions.map((tx) => {
             const isOut = tx.type === 'out';
             return (
@@ -283,9 +327,15 @@ export default function Home() {
             type="button"
             aria-label="Đóng thông báo"
             onClick={() => setBellOpen(false)}
-            className="absolute inset-0 z-20 cursor-default"
+            className={`${isDesktop ? 'fixed' : 'absolute'} inset-0 z-20 cursor-default`}
           />
-          <div className="absolute right-[16px] top-[120px] z-30 w-[290px] rounded-2xl bg-white p-3 shadow-xl">
+          <div
+            className={`${
+              isDesktop
+                ? 'fixed right-[max(24px,calc(50%-530px))] top-[84px]'
+                : 'absolute right-[16px] top-[120px]'
+            } z-30 w-[290px] rounded-2xl bg-white p-3 shadow-xl`}
+          >
             <div className="mb-2 flex items-center justify-between">
               <p className="text-[14px] font-bold text-ink">Thông báo</p>
               <Link to="/notifications" className="text-[11px] font-semibold text-mauve">
@@ -293,7 +343,7 @@ export default function Home() {
               </Link>
             </div>
             {notifs === null && <p className="text-[12px] text-muted">Đang tải…</p>}
-            {notifs?.length === 0 && <p className="text-[12px] text-muted">Chưa có thông báo nào.</p>}
+            {notifs?.length === 0 && <EmptyKoala compact>Chưa có thông báo nào.</EmptyKoala>}
             <div className="flex max-h-[260px] flex-col gap-2 overflow-y-auto">
               {notifs?.slice(0, 5).map((n) => (
                 <div key={n.id} className={`rounded-xl p-2.5 ${n.read ? 'bg-soft' : 'bg-lav'}`}>
@@ -307,6 +357,6 @@ export default function Home() {
       )}
 
       <BottomNav active="home" />
-    </Phone>
+    </ScreenFrame>
   );
 }
