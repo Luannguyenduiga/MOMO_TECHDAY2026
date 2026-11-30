@@ -1,6 +1,13 @@
 import { Injectable } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma, TransferCheck } from '@prisma/client';
+import {
+  KHOANDA_BANK,
+  creditInternalRecipient,
+  findInternalRecipient,
+  isInternal,
+  toAccountName,
+} from '../accounts/internal-transfer';
 import { AiClientService } from '../ai-client/ai-client.service';
 import type { Party } from '../ai-client/ai-client.types';
 import { fallbackExplanation } from '../ai-client/fallback';
@@ -54,6 +61,19 @@ export class TransfersService {
       note: dto.note?.trim() ?? '',
       ...(dto.sourceUrl ? { sourceUrl: dto.sourceUrl.trim() } : {}),
     };
+    // Người nhận KHOANDA: phải có thật, và dùng tên thật của chủ tài khoản thay cho tên người dùng gõ
+    if (isInternal(payload.recipient.bank)) {
+      const r = await findInternalRecipient(
+        this.prisma,
+        userId,
+        payload.recipient.account,
+      );
+      payload.recipient = {
+        account: r.accountNumber,
+        bank: KHOANDA_BANK,
+        name: toAccountName(r.name),
+      };
+    }
     const assessment = await this.risk.assessTransfer(userId, payload);
 
     // Rủi ro thấp thì không gọi AI: giao dịch bình thường không phải chờ, dùng câu soạn sẵn
@@ -163,6 +183,15 @@ export class TransfersService {
         },
       });
       sentTxId = txRow.id;
+      // Chuyển nội bộ: cộng cho người nhận ngay trong transaction này (lỗi thì hoàn cả lệnh)
+      if (isInternal(payload.recipient.bank)) {
+        await creditInternalRecipient(tx, {
+          senderId: userId,
+          account: payload.recipient.account,
+          amount: payload.amount,
+          note: payload.note,
+        });
+      }
       const transfer = await tx.transfer.create({
         data: {
           userId,

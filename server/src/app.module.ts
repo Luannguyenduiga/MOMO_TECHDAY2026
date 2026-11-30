@@ -16,6 +16,7 @@ import { TransactionsModule } from './transactions/transactions.module';
 import { TransfersModule } from './transfers/transfers.module';
 import { VaultModule } from './vault/vault.module';
 import { WalletModule } from './wallet/wallet.module';
+import { AccountsModule } from './accounts/accounts.module';
 import { WebauthnModule } from './webauthn/webauthn.module';
 
 @Module({
@@ -26,6 +27,7 @@ import { WebauthnModule } from './webauthn/webauthn.module';
     AiClientModule,
     AuthModule,
     WalletModule,
+    AccountsModule,
     TransactionsModule,
     TransfersModule,
     WebauthnModule,
