@@ -85,7 +85,7 @@ Phản hồi `/auth/demo`, `/auth/register` và `/auth/login`:
 ```json
 {
   "accessToken": "eyJ...",
-  "user": { "id": "u_1", "name": "Minh", "email": "minh@khoanda.vn", "hasPasskey": false, "hasPin": false }
+  "user": { "id": "u_1", "name": "Minh", "email": "minh@khoanda.vn", "accountNumber": "8868000001", "hasPasskey": false, "hasPin": false }
 }
 ```
 
@@ -96,8 +96,24 @@ Phản hồi `/auth/demo`, `/auth/register` và `/auth/login`:
 | Method | Endpoint                                          | Mô tả                                             |
 | ------ | ------------------------------------------------- | --------------------------------------------------- |
 | GET    | `/wallet`                                       | `{ balance, vaultBalance }`                       |
+| POST   | `/wallet/topup`                                 | Tạo đơn nạp + mã QR `{ amount }` → `TopupOrder` (201) |
+| GET    | `/wallet/topup/:id`                             | Trạng thái đơn nạp (client hỏi mỗi 3 giây)       |
+| POST   | `/wallet/topup/:id/cancel`                      | Huỷ đơn đang chờ                                  |
+| POST   | `/wallet/topup/:id/simulate-paid`               | Chỉ khi `TOPUP_MODE=simulated`: giả lập ngân hàng xác nhận `{ bank }` |
+| POST   | `/wallet/topup-webhook/sepay`                   | Public, chỉ khi `TOPUP_MODE=sepay`: webhook SePay, header `Authorization: Apikey <SEPAY_WEBHOOK_KEY>` |
 | GET    | `/transactions?month=2026-11&category=shopping` | Danh sách giao dịch                               |
 | PATCH  | `/transactions/:id/category`                    | Người dùng sửa nhóm chi tiêu `{ category }` |
+
+### Nạp tiền
+
+Luồng: chọn số tiền → `POST /wallet/topup` tạo đơn (mã `KD` + 8 ký tự, hết hạn 15 phút) → app hiện QR, người dùng chọn ngân hàng và chuyển khoản với **nội dung = mã đơn** → ngân hàng xác nhận → ví được cộng và có giao dịch `type: "in"`.
+
+- `amount` nguyên, 10.000–50.000.000đ; số dư + `amount` không vượt 200.000.000đ (vượt → `400 VALIDATION_ERROR`).
+- `TopupOrder`: `{ id, code, amount, status: "pending"|"paid"|"expired"|"cancelled", expiresAt, paidAt?, mode: "simulated"|"sepay", qrPayload, qrIsVietQr, receiver?, balance? }`.
+- `qrPayload` là chuỗi **VietQR** (NAPAS, quét bằng app ngân hàng nào cũng được) khi đã cấu hình `TOPUP_BANK_BIN` + `TOPUP_BANK_ACCOUNT`; chưa cấu hình thì là mã demo `KHOANDA-DEMO|<code>|<amount>` để không ai chuyển nhầm tiền thật.
+- Xác nhận:
+  - `TOPUP_MODE=simulated` (mặc định): nút "Tôi đã chuyển khoản" gọi `simulate-paid`. Đơn hết hạn/huỷ → `410 CHECK_EXPIRED`.
+  - `TOPUP_MODE=sepay`: SePay gọi webhook khi tài khoản nhận có tiền vào. Backend tìm mã `KD…` trong nội dung, cộng **đúng số tiền thực nhận** (kể cả đơn đã hết hạn, vì tiền thật đã về), chống cộng hai lần bằng id giao dịch SePay. Luôn trả `{ "success": true }`.
 
 Giao dịch:
 
@@ -127,6 +143,10 @@ Quy tắc:
 ## 3. Chuyển tiền (F5, F6)
 
 ### 3.1. Kiểm trước khi chuyển
+
+### Chuyển nội bộ KHOANDA
+
+`GET /accounts/lookup?account=8868000001` tra cứu người nhận đã đăng ký và trả `{ account, bank: "KHOANDA", name }`. Mỗi người dùng có số tài khoản KHOANDA duy nhất gồm 10 chữ số; xem và sao chép ở trang Hồ sơ. Khi `recipient.bank` là `KHOANDA`, backend tự xác thực người nhận và lấy tên từ tài khoản đã đăng ký, không tin tên do client gửi. Chuyển thành công sẽ trừ ví người gửi, cộng ví người nhận, tạo giao dịch đến và thông báo nhận tiền trong cùng transaction. Chuyển cho chính mình hoặc tài khoản không tồn tại sẽ bị từ chối. Chọn gửi vào két thì người nhận chỉ được cộng tiền khi khoản tiền được giải ngân cho họ.
 
 `POST /transfers/check`
 

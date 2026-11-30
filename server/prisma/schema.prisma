@@ -74,11 +74,18 @@ enum ActionPurpose {
   vault_release
 }
 
+enum TopupStatus {
+  pending
+  paid
+  cancelled
+}
+
 enum NotificationType {
   transfer_followup
   vault_alert
   vault_ready
   insight
+  money_received
 }
 
 // ===================== Người dùng =====================
@@ -86,6 +93,8 @@ enum NotificationType {
 model User {
   id            String   @id @default(cuid())
   email         String   @unique
+  /// Số tài khoản KHOANDA 10 số để nhận tiền nội bộ; Postgres tự cấp từ sequence (xem migration khoanda_accounts)
+  accountNumber String   @unique @default(dbgenerated("(nextval('khoanda_account_seq'::regclass))::text"))
   passwordHash  String
   name          String
   pinHash       String?
@@ -106,9 +115,29 @@ model User {
   notifications       Notification[]
   pushSubscriptions   PushSubscription[]
   reports             Report[]
+  topupOrders         TopupOrder[]
 }
 
 // ===================== Ví và giao dịch =====================
+
+// Đơn nạp tiền: tạo mã QR, chờ ngân hàng xác nhận (webhook SePay hoặc giả lập) rồi mới cộng ví.
+model TopupOrder {
+  id            String      @id @default(cuid())
+  userId        String
+  code          String      @unique // nội dung chuyển khoản, vd. KD8F3A2QX7
+  amount        Int
+  status        TopupStatus @default(pending)
+  bank          String? // ngân hàng người dùng chọn / gateway báo về
+  providerRef   String?     @unique // id giao dịch phía SePay: chống cộng 2 lần
+  transactionId String?     @unique
+  expiresAt     DateTime
+  paidAt        DateTime?
+  createdAt     DateTime    @default(now())
+
+  user User @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@index([userId, createdAt])
+}
 
 model Transaction {
   id                  String         @id @default(cuid())

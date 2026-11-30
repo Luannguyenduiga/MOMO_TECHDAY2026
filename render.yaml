@@ -1,0 +1,132 @@
+# Render Blueprint: backend NestJS + AI service FastAPI + Postgres.
+# Dùng: Render Dashboard → New → Blueprint → chọn repo này. Xem docs/DEPLOY.md.
+# Biến có "sync: false" thì Render hỏi giá trị ở lần tạo đầu tiên (không lưu trong git).
+
+databases:
+  - name: khoanda-db
+    plan: free
+    region: singapore
+    databaseName: khoanda
+    user: khoanda
+    postgresMajorVersion: "16"
+
+envVarGroups:
+  # Khoá nội bộ backend gửi qua header X-Internal-Key khi gọi AI service. Render tự sinh, 2 bên dùng chung.
+  - name: khoanda-internal
+    envVars:
+      - key: AI_INTERNAL_KEY
+        generateValue: true
+
+services:
+  # ---------- AI service (FastAPI) ----------
+  - type: web
+    name: khoanda-ai
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./ai-service/Dockerfile
+    dockerContext: ./ai-service
+    buildFilter:
+      paths: ["ai-service/**"]
+    healthCheckPath: /health
+    # Chỉ deploy khi GitHub Actions (CI) đã pass trên commit đó.
+    autoDeployTrigger: checksPass
+    envVars:
+      - fromGroup: khoanda-internal
+      - key: PORT
+        value: "8000"          # Dockerfile chạy uvicorn ở cổng 8000
+      - key: AI_API_KEY
+        sync: false
+      - key: AI_BASE_URL
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: AI_MODEL_TEXT
+        sync: false
+      - key: AI_MODEL_VISION
+        sync: false
+      - key: AI_REASONING_EFFORT
+        value: minimal
+      # Gemini key thứ hai: dùng khi key chính lỗi / hết quota (thứ tự: key chính → key 2 → Ollama)
+      - key: AI_API_KEY1
+        sync: false
+      - key: AI_BASE_URL1
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: AI_MODEL_TEXT1
+        value: gemini-3.5-flash-lite
+      - key: AI_MODEL_VISION1
+        value: gemini-3.5-flash-lite
+      - key: AI_EMBEDDING_BASE_URL
+        sync: false
+      - key: AI_EMBEDDING_API_KEY
+        sync: false
+      - key: AI_MODEL_EMBEDDING
+        sync: false
+      - key: FALLBACK_AI_API_KEY
+        sync: false
+      - key: FALLBACK_AI_BASE_URL
+        sync: false
+      - key: FALLBACK_AI_MODEL
+        sync: false
+
+  # ---------- Backend (NestJS) ----------
+  - type: web
+    name: khoanda-api
+    runtime: docker
+    plan: free
+    region: singapore
+    dockerfilePath: ./server/Dockerfile
+    dockerContext: ./server
+    buildFilter:
+      paths: ["server/**"]
+    # docker-entrypoint.sh tự chạy "prisma migrate deploy" trước khi khởi động.
+    healthCheckPath: /docs
+    autoDeployTrigger: checksPass
+    envVars:
+      - fromGroup: khoanda-internal
+      - key: PORT
+        value: "3001"
+      - key: DATABASE_URL
+        fromDatabase:
+          name: khoanda-db
+          property: connectionString
+      - key: JWT_SECRET
+        generateValue: true
+      # URL công khai của AI service, vd. https://khoanda-ai.onrender.com
+      # (gói free không nhận được traffic qua mạng nội bộ nên phải dùng URL công khai).
+      - key: AI_SERVICE_URL
+        sync: false
+      # Domain Netlify, vd. https://khoanda.netlify.app (nhiều domain thì ngăn bằng dấu phẩy).
+      - key: CORS_ORIGIN
+        sync: false
+      - key: APP_DOMAIN
+        sync: false
+      # WebAuthn: RP_ID là tên miền KHÔNG có https, vd. khoanda.netlify.app; ORIGIN có https.
+      - key: WEBAUTHN_RP_ID
+        sync: false
+      - key: WEBAUTHN_ORIGIN
+        sync: false
+      - key: WEBAUTHN_RP_NAME
+        value: Khoan Da
+      - key: VAPID_PUBLIC_KEY
+        sync: false
+      - key: VAPID_PRIVATE_KEY
+        sync: false
+      - key: FOLLOWUP_DELAY_SECONDS
+        value: "60"
+      # Lần deploy đầu đặt 1 để nạp tài khoản demo, sau đó đổi về 0
+      # (seed xoá rồi tạo lại dữ liệu demo mỗi lần container khởi động).
+      - key: RUN_SEED
+        value: "0"
+      # Nạp tiền: "simulated" (nút "Tôi đã chuyển khoản") hoặc "sepay" (webhook tiền thật).
+      # Để trống TOPUP_BANK_* thì QR chỉ là mã demo. Xem docs/DEPLOY.md mục 4.
+      - key: TOPUP_MODE
+        value: simulated
+      - key: TOPUP_BANK_BIN
+        sync: false
+      - key: TOPUP_BANK_ACCOUNT
+        sync: false
+      - key: TOPUP_BANK_NAME
+        sync: false
+      - key: TOPUP_ACCOUNT_NAME
+        sync: false
+      - key: SEPAY_WEBHOOK_KEY
+        sync: false

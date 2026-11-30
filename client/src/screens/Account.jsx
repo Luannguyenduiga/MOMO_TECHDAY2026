@@ -22,6 +22,7 @@ export function ProfileScreen() {
   const navigate = useNavigate();
   const [me, setMe] = useState(null);
   const [error, setError] = useState(null);
+  const [copiedAccount, setCopiedAccount] = useState(false);
 
   useEffect(() => {
     getMe().then(setMe).catch((err) => setError(err.message));
@@ -37,6 +38,17 @@ export function ProfileScreen() {
     navigate('/login');
   }
 
+  async function copyAccountNumber() {
+    if (!me?.accountNumber) return;
+    try {
+      await navigator.clipboard.writeText(me.accountNumber);
+      setCopiedAccount(true);
+      setTimeout(() => setCopiedAccount(false), 1800);
+    } catch {
+      setError('Không thể sao chép số tài khoản trên trình duyệt này.');
+    }
+  }
+
   return (
     <AuthShell title="Hồ sơ / Cài đặt" subtitle={me ? `${me.name} · ${me.email}` : 'Đang tải…'} onBack={() => navigate('/home')} withNav wide>
       <ErrorText>{error}</ErrorText>
@@ -46,6 +58,22 @@ export function ProfileScreen() {
           <span className="truncate text-[16px] font-bold text-ink">{me?.name ?? 'Đang tải…'}</span>
           <span className="truncate text-[12px] text-muted">{me?.email}</span>
         </div>
+      </div>
+      <div className="flex items-center justify-between gap-3 rounded-2xl border border-brand/15 bg-white p-4">
+        <div className="flex min-w-0 flex-col gap-1">
+          <span className="text-[11px] font-semibold text-muted">Số tài khoản KHOANDA</span>
+          <span className="font-mono text-[19px] font-bold tracking-[0.08em] text-ink">
+            {me?.accountNumber ?? 'Đang tải…'}
+          </span>
+        </div>
+        <button
+          type="button"
+          onClick={copyAccountNumber}
+          disabled={!me?.accountNumber}
+          className="shrink-0 rounded-xl bg-lav px-3 py-2 text-[12px] font-bold text-brand disabled:opacity-50"
+        >
+          {copiedAccount ? 'Đã chép' : 'Sao chép'}
+        </button>
       </div>
       <div className="flex flex-col gap-2.5">
         {rows.map((r) => (

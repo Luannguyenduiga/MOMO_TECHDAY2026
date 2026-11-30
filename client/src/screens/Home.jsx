@@ -223,6 +223,11 @@ export default function Home() {
                       className={`absolute left-1/2 top-1/2 -translate-x-1/2 -translate-y-1/2 ${action.glyphClass}`}
                     />
                   )}
+                  {action.glyphText && (
+                    <span className="absolute inset-0 flex items-center justify-center text-[24px] font-bold leading-none text-white">
+                      {action.glyphText}
+                    </span>
+                  )}
                 </div>
                 <span className="whitespace-nowrap text-[10px] text-[#454545]">{action.label}</span>
               </>

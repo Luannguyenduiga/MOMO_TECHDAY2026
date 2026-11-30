@@ -85,6 +85,7 @@ export class AuthService {
       id: user.id,
       name: user.name,
       email: user.email,
+      accountNumber: user.accountNumber,
       hasPasskey: user._count.webauthnCredentials > 0,
       hasPin: user.pinHash !== null,
     };
