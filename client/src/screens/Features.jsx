@@ -1005,27 +1005,21 @@ export function F5PreTransfer() {
   const isKhoandaAccount = form.bank === 'KHOANDA';
 
   useEffect(() => {
-    if (form.bank !== 'KHOANDA') {
-      setAccountLookup(null);
-      return undefined;
-    }
+    if (form.bank !== 'KHOANDA') return undefined;
 
     const account = form.account.trim();
-    if (!/^\d{10}$/.test(account)) {
-      setAccountLookup(null);
-      return undefined;
-    }
+    if (!/^\d{10}$/.test(account)) return undefined;
 
     let active = true;
-    setAccountLookup({ loading: true });
     const timer = setTimeout(async () => {
+      setAccountLookup({ account, loading: true });
       try {
         const recipient = await lookupInternalAccount(account);
         if (!active) return;
         setForm((f) => (f.account.trim() === account ? { ...f, name: recipient.name } : f));
-        setAccountLookup({ name: recipient.name });
+        setAccountLookup({ account, name: recipient.name });
       } catch (err) {
-        if (active) setAccountLookup({ error: err.message });
+        if (active) setAccountLookup({ account, error: err.message });
       }
     }, 350);
 
@@ -1146,11 +1140,14 @@ export function F5PreTransfer() {
             inputMode="numeric"
             value={form.account}
             onChange={(e) =>
-              setForm((f) => ({
-                ...f,
-                account: e.target.value,
-                ...(isKhoandaAccount ? { name: '' } : {}),
-              }))
+              {
+                setAccountLookup(null);
+                setForm((f) => ({
+                  ...f,
+                  account: e.target.value,
+                  ...(isKhoandaAccount ? { name: '' } : {}),
+                }));
+              }
             }
             placeholder={isKhoandaAccount ? '8868000001' : '0123456789'}
           />
@@ -1158,7 +1155,10 @@ export function F5PreTransfer() {
             <BankSelect
               label="Ngân hàng"
               value={form.bank}
-              onChange={(bank) => setForm((f) => ({ ...f, bank, name: '' }))}
+              onChange={(bank) => {
+                setAccountLookup(null);
+                setForm((f) => ({ ...f, bank, name: '' }));
+              }}
               options={[
                 ...BANKS.map((bank) => [bank, BANK_DETAILS[bank].name]),
                 ['KHOANDA', BANK_DETAILS.KHOANDA.name],
@@ -1175,10 +1175,10 @@ export function F5PreTransfer() {
           </div>
           {isKhoandaAccount && (
             <p className={`-mt-2 text-[11px] ${accountLookup?.error ? 'text-danger' : 'text-muted'}`}>
-              {accountLookup?.loading && 'Đang tra cứu tài khoản KHOANDA…'}
-              {accountLookup?.name && `Đã tìm thấy: ${accountLookup.name} (${form.account.trim()})`}
-              {accountLookup?.error && accountLookup.error}
-              {!accountLookup && /^\d{10}$/.test(form.account.trim()) && 'Không thể tra cứu tài khoản.'}
+              {/^\d{10}$/.test(form.account.trim()) && accountLookup?.account !== form.account.trim() && 'Đang tra cứu tài khoản KHOANDA…'}
+              {accountLookup?.account === form.account.trim() && accountLookup.loading && 'Đang tra cứu tài khoản KHOANDA…'}
+              {accountLookup?.account === form.account.trim() && accountLookup.name && `Đã tìm thấy: ${accountLookup.name} (${form.account.trim()})`}
+              {accountLookup?.account === form.account.trim() && accountLookup.error}
             </p>
           )}
           <Input
