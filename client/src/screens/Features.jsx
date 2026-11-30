@@ -19,6 +19,7 @@ import {
   getTransactions,
   getVault,
   getWallet,
+  lookupInternalAccount,
   releaseVault,
   setPin,
   updateTransactionCategory,
@@ -47,6 +48,18 @@ const CATEGORY = {
 };
 
 const BANKS = ['VCB', 'MB', 'TCB', 'BIDV', 'VTB', 'ACB', 'TPB', 'VPB', 'MOMO'];
+const BANK_DETAILS = {
+  VCB: { name: 'Vietcombank', logo: 'https://cdn.vietqr.io/img/VCB.png' },
+  MB: { name: 'MBBank', logo: 'https://cdn.vietqr.io/img/MB.png' },
+  TCB: { name: 'Techcombank', logo: 'https://cdn.vietqr.io/img/TCB.png' },
+  BIDV: { name: 'BIDV', logo: 'https://cdn.vietqr.io/img/BIDV.png' },
+  VTB: { name: 'VietinBank', logo: 'https://cdn.vietqr.io/img/ICB.png' },
+  ACB: { name: 'ACB', logo: 'https://cdn.vietqr.io/img/ACB.png' },
+  TPB: { name: 'TPBank', logo: 'https://cdn.vietqr.io/img/TPB.png' },
+  VPB: { name: 'VPBank', logo: 'https://cdn.vietqr.io/img/VPB.png' },
+  MOMO: { name: 'MoMo', logo: 'https://cdn.vietqr.io/img/momo.png' },
+  KHOANDA: { name: 'KHOANDA', logo: '/favicon.svg' },
+};
 
 const RISK = {
   high: { label: '! RỦI RO CAO', title: 'Khoan chuyển khoản này', box: 'bg-blush', tone: 'text-danger' },
@@ -145,6 +158,83 @@ function Select({ label, options, ...props }) {
   );
 }
 
+function BankLogo({ code }) {
+  const [failed, setFailed] = useState(false);
+  const detail = BANK_DETAILS[code];
+  return (
+    <span className="flex size-8 shrink-0 items-center justify-center overflow-hidden rounded-lg bg-white ring-1 ring-ink/5">
+      {!failed && detail?.logo ? (
+        <img
+          src={detail.logo}
+          alt=""
+          loading="lazy"
+          className="size-full object-contain p-1"
+          onError={() => setFailed(true)}
+        />
+      ) : (
+        <span className="text-[9px] font-extrabold text-brand">{code.slice(0, 4)}</span>
+      )}
+    </span>
+  );
+}
+
+function BankSelect({ label, value, options, onChange }) {
+  const [open, setOpen] = useState(false);
+  const rootRef = useRef(null);
+  const selected = options.find(([code]) => code === value) ?? options[0];
+
+  useEffect(() => {
+    if (!open) return undefined;
+    const closeOnOutsideClick = (event) => {
+      if (!rootRef.current?.contains(event.target)) setOpen(false);
+    };
+    document.addEventListener('pointerdown', closeOnOutsideClick);
+    return () => document.removeEventListener('pointerdown', closeOnOutsideClick);
+  }, [open]);
+
+  return (
+    <div ref={rootRef} className="relative flex min-w-0 flex-col gap-1.5">
+      <Label>{label}</Label>
+      <button
+        type="button"
+        aria-haspopup="listbox"
+        aria-expanded={open}
+        onClick={() => setOpen((current) => !current)}
+        className="flex h-[52px] w-full items-center gap-2 rounded-[10px] bg-soft px-3 text-left text-[14px] font-semibold text-ink outline-none focus:ring-2 focus:ring-mauve"
+      >
+        <BankLogo code={selected[0]} />
+        <span className="min-w-0 flex-1 truncate">{selected[1]}</span>
+        <span aria-hidden="true" className="text-[11px] text-muted">{open ? '▲' : '▼'}</span>
+      </button>
+      {open && (
+        <div
+          role="listbox"
+          aria-label={label}
+          className="absolute left-0 right-0 top-[76px] z-30 max-h-64 overflow-y-auto rounded-xl border border-brand/15 bg-white p-1.5 shadow-xl"
+        >
+          {options.map(([code, name]) => (
+            <button
+              key={code}
+              type="button"
+              role="option"
+              aria-selected={code === value}
+              onClick={() => {
+                onChange(code);
+                setOpen(false);
+              }}
+              className={`flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left text-[13px] ${code === value ? 'bg-lav font-bold text-brand' : 'text-ink hover:bg-soft'}`}
+            >
+              <BankLogo code={code} />
+              <span className="min-w-0 flex-1 truncate">{name}</span>
+              <span className="text-[10px] text-muted">{code}</span>
+            </button>
+          ))}
+        </div>
+      )}
+    </div>
+  );
+}
+
 // Danh sách lý do rủi ro: [{ code, message, evidence }]
 function Reasons({ reasons }) {
   if (!reasons?.length) return null;
@@ -169,7 +259,6 @@ function PinCard({ purpose, title = 'Xác thực bằng PIN', onToken, onCancel 
   const [confirm, setConfirm] = useState('');
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
-
   useEffect(() => {
     getMe()
       .then((me) => setHasPin(me.hasPin))
@@ -906,12 +995,45 @@ export function F5PreTransfer() {
   const [holdHours, setHoldHours] = useState(24);
   const [busy, setBusy] = useState(false);
   const [error, setError] = useState(null);
+  const [accountLookup, setAccountLookup] = useState(null);
   const now = useNow();
   // unlockAt: mốc được bấm "Vẫn chuyển", tính lúc nhận kết quả từ unlockAfterSeconds
   const left = result?.unlockAt ? Math.max(0, Math.ceil((result.unlockAt - now) / 1000)) : 0;
 
   const set = (key) => (e) => setForm((f) => ({ ...f, [key]: e.target.value }));
   const amount = Number(form.amount.replace(/\D/g, ''));
+  const isKhoandaAccount = form.bank === 'KHOANDA';
+
+  useEffect(() => {
+    if (form.bank !== 'KHOANDA') {
+      setAccountLookup(null);
+      return undefined;
+    }
+
+    const account = form.account.trim();
+    if (!/^\d{10}$/.test(account)) {
+      setAccountLookup(null);
+      return undefined;
+    }
+
+    let active = true;
+    setAccountLookup({ loading: true });
+    const timer = setTimeout(async () => {
+      try {
+        const recipient = await lookupInternalAccount(account);
+        if (!active) return;
+        setForm((f) => (f.account.trim() === account ? { ...f, name: recipient.name } : f));
+        setAccountLookup({ name: recipient.name });
+      } catch (err) {
+        if (active) setAccountLookup({ error: err.message });
+      }
+    }, 350);
+
+    return () => {
+      active = false;
+      clearTimeout(timer);
+    };
+  }, [form.account, form.bank]);
 
   // Bấm "Kiểm tra giao dịch": hiện popup "KHOAN ĐÃ" 3s trước, chưa gọi API
   function openConfirm(e) {
@@ -1023,24 +1145,42 @@ export function F5PreTransfer() {
             required
             inputMode="numeric"
             value={form.account}
-            onChange={set('account')}
-            placeholder="0123456789"
+            onChange={(e) =>
+              setForm((f) => ({
+                ...f,
+                account: e.target.value,
+                ...(isKhoandaAccount ? { name: '' } : {}),
+              }))
+            }
+            placeholder={isKhoandaAccount ? '8868000001' : '0123456789'}
           />
           <div className="grid grid-cols-2 gap-2.5">
-            <Select
+            <BankSelect
               label="Ngân hàng"
               value={form.bank}
-              onChange={set('bank')}
-              options={BANKS.map((b) => [b, b])}
+              onChange={(bank) => setForm((f) => ({ ...f, bank, name: '' }))}
+              options={[
+                ...BANKS.map((bank) => [bank, BANK_DETAILS[bank].name]),
+                ['KHOANDA', BANK_DETAILS.KHOANDA.name],
+              ]}
             />
             <Input
               label="Tên người nhận"
               required
               value={form.name}
+              readOnly={isKhoandaAccount}
               onChange={(e) => setForm((f) => ({ ...f, name: toAccountName(e.target.value) }))}
-              placeholder="NGUYEN VAN A"
+              placeholder={isKhoandaAccount ? 'Tên sẽ hiện sau khi tra cứu' : 'NGUYEN VAN A'}
             />
           </div>
+          {isKhoandaAccount && (
+            <p className={`-mt-2 text-[11px] ${accountLookup?.error ? 'text-danger' : 'text-muted'}`}>
+              {accountLookup?.loading && 'Đang tra cứu tài khoản KHOANDA…'}
+              {accountLookup?.name && `Đã tìm thấy: ${accountLookup.name} (${form.account.trim()})`}
+              {accountLookup?.error && accountLookup.error}
+              {!accountLookup && /^\d{10}$/.test(form.account.trim()) && 'Không thể tra cứu tài khoản.'}
+            </p>
+          )}
           <Input
             label="Số tiền (đ)"
             required
