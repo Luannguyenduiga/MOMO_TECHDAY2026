@@ -137,6 +137,9 @@ export const updateTransactionCategory = (id, category) =>
     body: JSON.stringify({ category }),
   });
 
+export const lookupInternalAccount = (account) =>
+  authed(`/accounts/lookup?account=${encodeURIComponent(account)}`);
+
 // recipient: { account, bank, name }; trả về RiskResult kèm checkId (hiệu lực 10 phút)
 export const checkTransfer = (payload) => post('/transfers/check', payload);
 // action: send | vault | cancel. vault cần holdHours + webauthnToken

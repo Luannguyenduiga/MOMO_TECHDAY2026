@@ -1,5 +1,9 @@
 import { Injectable } from '@nestjs/common';
 import type { Prisma, VaultItem } from '@prisma/client';
+import {
+  creditInternalRecipient,
+  isInternal,
+} from '../accounts/internal-transfer';
 import type { Party } from '../ai-client/ai-client.types';
 import { ActionTokenService } from '../auth/action-token.service';
 import { AppError } from '../common/app-error';
@@ -180,6 +184,14 @@ export class VaultService {
           },
         });
         transactionId = created.id;
+        if (isInternal(party.bank)) {
+          await creditInternalRecipient(tx, {
+            senderId: userId,
+            account: party.account,
+            amount: item.amount,
+            note,
+          });
+        }
         if (item.checkId) {
           await tx.transfer.updateMany({
             where: { checkId: item.checkId, userId },

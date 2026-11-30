@@ -17,6 +17,11 @@ export class MeDto {
   @ApiProperty() id!: string;
   @ApiProperty({ example: 'Minh' }) name!: string;
   @ApiProperty({ example: 'minh@khoanda.vn' }) email!: string;
+  @ApiProperty({
+    example: '8868000001',
+    description: 'Số tài khoản KHOANDA để nhận tiền',
+  })
+  accountNumber!: string;
   @ApiProperty() hasPasskey!: boolean;
   @ApiProperty() hasPin!: boolean;
 }

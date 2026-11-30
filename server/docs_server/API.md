@@ -85,7 +85,7 @@ Phản hồi `/auth/demo`, `/auth/register` và `/auth/login`:
 ```json
 {
   "accessToken": "eyJ...",
-  "user": { "id": "u_1", "name": "Minh", "email": "minh@khoanda.vn", "hasPasskey": false, "hasPin": false }
+  "user": { "id": "u_1", "name": "Minh", "email": "minh@khoanda.vn", "accountNumber": "8868000001", "hasPasskey": false, "hasPin": false }
 }
 ```
 
@@ -143,6 +143,10 @@ Quy tắc:
 ## 3. Chuyển tiền (F5, F6)
 
 ### 3.1. Kiểm trước khi chuyển
+
+### Chuyển nội bộ KHOANDA
+
+`GET /accounts/lookup?account=8868000001` tra cứu người nhận đã đăng ký và trả `{ account, bank: "KHOANDA", name }`. Mỗi người dùng có số tài khoản KHOANDA duy nhất gồm 10 chữ số; xem và sao chép ở trang Hồ sơ. Khi `recipient.bank` là `KHOANDA`, backend tự xác thực người nhận và lấy tên từ tài khoản đã đăng ký, không tin tên do client gửi. Chuyển thành công sẽ trừ ví người gửi, cộng ví người nhận, tạo giao dịch đến và thông báo nhận tiền trong cùng transaction. Chuyển cho chính mình hoặc tài khoản không tồn tại sẽ bị từ chối. Chọn gửi vào két thì người nhận chỉ được cộng tiền khi khoản tiền được giải ngân cho họ.
 
 `POST /transfers/check`
 

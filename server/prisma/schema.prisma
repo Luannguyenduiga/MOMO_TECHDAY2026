@@ -85,6 +85,7 @@ enum NotificationType {
   vault_alert
   vault_ready
   insight
+  money_received
 }
 
 // ===================== Người dùng =====================
@@ -92,6 +93,8 @@ enum NotificationType {
 model User {
   id            String   @id @default(cuid())
   email         String   @unique
+  /// Số tài khoản KHOANDA 10 số để nhận tiền nội bộ; Postgres tự cấp từ sequence (xem migration khoanda_accounts)
+  accountNumber String   @unique @default(dbgenerated("(nextval('khoanda_account_seq'::regclass))::text"))
   passwordHash  String
   name          String
   pinHash       String?
