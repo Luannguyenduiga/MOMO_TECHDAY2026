@@ -149,7 +149,7 @@ export default function Home() {
         </section>
 
         {/* Balance card with pink backdrop */}
-        <section className="relative mx-4 mt-2 h-[190px] md:mx-0 md:mt-0 md:h-[200px]">
+        <section className="relative mx-4 mt-2 h-[190px] md:col-start-1 md:row-start-2 md:mx-0 md:mt-0 md:h-[200px]">
           <img
             src={cardUnion}
             alt=""
@@ -254,7 +254,7 @@ export default function Home() {
         </section>
 
         {/* Tổng kết tuần này (F2) */}
-        <section className="mt-6 px-[19px] md:mt-0 md:px-0">
+        <section className="mt-6 px-[19px] md:col-start-1 md:row-start-3 md:mt-0 md:px-0">
           <div className="flex items-center justify-between">
             <h2 className="text-[21px] font-semibold tracking-[-0.42px] text-[rgba(51,51,51,0.94)]">
               Tổng kết tuần này
@@ -289,7 +289,7 @@ export default function Home() {
         </section>
 
         {/* Transactions */}
-        <section className="mt-6 px-4 pb-4 md:mt-0 md:rounded-2xl md:border md:border-line md:bg-white md:p-6">
+        <section className="mt-6 px-4 pb-4 md:col-start-2 md:row-start-2 md:row-span-2 md:mt-0 md:h-fit md:rounded-2xl md:border md:border-line md:bg-white md:p-6">
           <div className="flex items-center justify-between px-[3px]">
             <h2 className="text-[21px] font-semibold tracking-[-0.42px] text-[rgba(51,51,51,0.94)]">
               Giao dịch
