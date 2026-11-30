@@ -101,6 +101,13 @@ export const verifyRegistration = (response) =>
   authed('/webauthn/register/verify', { method: 'POST', body: JSON.stringify({ response }) });
 
 export const getWallet = () => authed('/wallet');
+// Nạp tiền: tạo đơn + mã QR → (giả lập hoặc webhook SePay) xác nhận → cộng ví
+export const createTopup = (amount) =>
+  authed('/wallet/topup', { method: 'POST', body: JSON.stringify({ amount }) });
+export const getTopup = (id) => authed(`/wallet/topup/${id}`);
+export const cancelTopup = (id) => authed(`/wallet/topup/${id}/cancel`, { method: 'POST' });
+export const simulateTopupPaid = (id, bank) =>
+  authed(`/wallet/topup/${id}/simulate-paid`, { method: 'POST', body: JSON.stringify({ bank }) });
 export const getTransactions = (month) =>
   authed(`/transactions${month ? `?month=${month}` : ''}`);
 

@@ -41,6 +41,31 @@ Luồng CI/CD:
 
 GitHub repo → Settings → Branches → Add rule cho `main` → bật **Require status checks to pass** → chọn 3 job `Backend (NestJS)`, `AI service (FastAPI)`, `Frontend (Vite)`.
 
+## 4. Nạp tiền vào ví: giả lập hoặc tiền thật (SePay)
+
+Mặc định `TOPUP_MODE=simulated`: app hiện mã QR demo, người dùng chọn ngân hàng rồi bấm "Tôi đã chuyển khoản" là ví được cộng. Không có tiền thật.
+
+Muốn nhận **tiền thật** (người dùng quét VietQR bằng app ngân hàng, tiền về là ví tự cộng):
+
+1. Đăng ký https://my.sepay.vn → liên kết tài khoản ngân hàng nhận tiền của nhóm.
+2. SePay → **Webhooks → Thêm webhook**:
+   - URL: `https://khoanda-api.onrender.com/api/wallet/topup-webhook/sepay`
+   - Sự kiện: tiền vào. Xác thực: **API Key** → tự đặt một chuỗi dài ngẫu nhiên.
+3. Render → `khoanda-api` → Environment:
+
+   | Biến | Giá trị |
+   |---|---|
+   | `TOPUP_MODE` | `sepay` |
+   | `TOPUP_BANK_BIN` | BIN 6 số của ngân hàng nhận (MB `970422`, VCB `970436`, TCB `970407`, ACB `970416`, BIDV `970418`, VietinBank `970415`) |
+   | `TOPUP_BANK_ACCOUNT` | số tài khoản đã liên kết SePay |
+   | `TOPUP_BANK_NAME` | tên hiển thị, vd. `MB Bank` |
+   | `TOPUP_ACCOUNT_NAME` | tên chủ tài khoản (IN HOA, không dấu) |
+   | `SEPAY_WEBHOOK_KEY` | đúng chuỗi API Key ở bước 2 |
+
+4. Thử: nạp 10.000đ, quét QR bằng app ngân hàng (nội dung phải giữ nguyên mã `KD…`), chờ vài giây là app báo thành công.
+
+**Chỉ muốn QR quét được để demo, không cần SePay:** đặt `TOPUP_BANK_BIN`, `TOPUP_BANK_ACCOUNT`, `TOPUP_BANK_NAME`, `TOPUP_ACCOUNT_NAME` và giữ `TOPUP_MODE=simulated`. QR là VietQR thật (quét ra đúng tên chủ tài khoản), nhưng ví vẫn cộng theo nút "Tôi đã chuyển khoản", và app luôn hiện dòng "Bản demo: không cần chuyển tiền thật". Nếu ai đó vẫn chuyển thật thì tiền vào tài khoản đã cấu hình, còn ví trong app không tự cộng.
+
 ## Lưu ý gói free
 
 - Service ngủ sau 15 phút không có request; lần gọi đầu mất ~30–60s. **Mở app vài phút trước khi demo.**

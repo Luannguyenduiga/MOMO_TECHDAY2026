@@ -107,3 +107,17 @@ services:
       # (seed xoá rồi tạo lại dữ liệu demo mỗi lần container khởi động).
       - key: RUN_SEED
         value: "0"
+      # Nạp tiền: "simulated" (nút "Tôi đã chuyển khoản") hoặc "sepay" (webhook tiền thật).
+      # Để trống TOPUP_BANK_* thì QR chỉ là mã demo. Xem docs/DEPLOY.md mục 4.
+      - key: TOPUP_MODE
+        value: simulated
+      - key: TOPUP_BANK_BIN
+        sync: false
+      - key: TOPUP_BANK_ACCOUNT
+        sync: false
+      - key: TOPUP_BANK_NAME
+        sync: false
+      - key: TOPUP_ACCOUNT_NAME
+        sync: false
+      - key: SEPAY_WEBHOOK_KEY
+        sync: false
