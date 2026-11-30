@@ -20,8 +20,8 @@ Luồng CI/CD:
    |---|---|---|
    | khoanda-ai | `AI_API_KEY`, `AI_MODEL_TEXT`, `AI_MODEL_VISION`, `AI_EMBEDDING_*`, `FALLBACK_AI_*` | copy từ `.env` local (để trống nếu không dùng) |
    | khoanda-api | `AI_SERVICE_URL` | `https://khoanda-ai.onrender.com` (URL thật của service AI, xem ở trang service) |
-   | khoanda-api | `CORS_ORIGIN`, `APP_DOMAIN`, `WEBAUTHN_ORIGIN` | `https://<site>.netlify.app` (chưa có thì điền tạm, sửa sau bước 2) |
-   | khoanda-api | `WEBAUTHN_RP_ID` | `<site>.netlify.app` (không có `https://`) |
+   | khoanda-api | `CORS_ORIGIN`, `WEBAUTHN_ORIGIN` | `https://<site>.netlify.app` (chưa có thì điền tạm, sửa sau bước 2) |
+   | khoanda-api | `APP_DOMAIN`, `WEBAUTHN_RP_ID` | `<site>.netlify.app` (không có `https://`) |
    | khoanda-api | `VAPID_PUBLIC_KEY`, `VAPID_PRIVATE_KEY` | copy từ `.env` local |
 
    `AI_INTERNAL_KEY` và `JWT_SECRET` do Render tự sinh.
