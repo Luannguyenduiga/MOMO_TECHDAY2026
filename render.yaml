@@ -45,6 +45,15 @@ services:
         sync: false
       - key: AI_REASONING_EFFORT
         value: minimal
+      # Gemini key thứ hai: dùng khi key chính lỗi / hết quota (thứ tự: key chính → key 2 → Ollama)
+      - key: AI_API_KEY1
+        sync: false
+      - key: AI_BASE_URL1
+        value: https://generativelanguage.googleapis.com/v1beta/openai/
+      - key: AI_MODEL_TEXT1
+        value: gemini-3.5-flash-lite
+      - key: AI_MODEL_VISION1
+        value: gemini-3.5-flash-lite
       - key: AI_EMBEDDING_BASE_URL
         sync: false
       - key: AI_EMBEDDING_API_KEY
