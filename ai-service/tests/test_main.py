@@ -1,6 +1,7 @@
 import pytest
 from fastapi.testclient import TestClient
 
+from app.config import Settings
 from app.llm import LLMError
 from app.main import create_app
 from tests.fakes import TEST_KEY, FakeChat, make_llm, make_settings
@@ -56,3 +57,19 @@ def test_llm_error_becomes_502_without_leaking_details(client):
     body = res.json()
     assert body["error"]["code"] == "AI_UNAVAILABLE"
     assert "TimeoutError" not in body["error"]["message"]
+
+
+def test_blank_env_value_falls_back_to_default(monkeypatch):
+    monkeypatch.setenv("AI_REASONING_EFFORT", "")
+    monkeypatch.setenv("AI_MODEL_TEXT", "  ")
+    s = Settings(_env_file=None, ai_internal_key="k", ai_api_key="x")  # type: ignore[call-arg]
+    assert s.ai_reasoning_effort == "minimal"
+    assert s.ai_model_text == "gemini-3.5-flash-lite"
+
+
+@pytest.mark.parametrize("missing", ["ai_internal_key", "ai_api_key"])
+def test_app_refuses_to_start_without_required_keys(monkeypatch, missing):
+    monkeypatch.delenv(missing.upper(), raising=False)
+    settings = make_settings(**{missing: ""})
+    with pytest.raises(RuntimeError, match=missing.upper()):
+        create_app(settings=settings)

@@ -48,6 +48,8 @@ class ScamMatch(_Model):
 
 class ScoredScamMatch(ScamMatch):
     score: float
+    # Cách tìm ra kết quả: hai cách có thang điểm khác nhau nên dùng ngưỡng khác nhau (Settings.rag_min_score)
+    via: Literal["embedding", "keyword"] = "keyword"
 
 
 # ===== /health =====

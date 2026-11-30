@@ -56,7 +56,7 @@ export class AssistantService {
   async chat(userId: string, dto: ChatDto) {
     const context = await this.buildContext(userId, new Date());
     const history = (dto.history ?? []).slice(-MAX_HISTORY);
-    const reply = await this.ai.chat({
+    const reply = await this.ai.chat(userId, {
       message: dto.message,
       history,
       context,
@@ -205,7 +205,9 @@ export function fallbackReply(message: string, c: ChatContext): string {
   }
 
   if (/tien an|an uong|an ngoai|chi an/.test(q)) {
-    const food = c.thisMonth.byCategory.find((item) => item.category === 'food');
+    const food = c.thisMonth.byCategory.find(
+      (item) => item.category === 'food',
+    );
     return food
       ? `Tháng này bạn đã chi ${formatVnd(food.amount)} cho ăn uống.`
       : 'Tháng này mình chưa thấy khoản chi ăn uống nào trong dữ liệu.';

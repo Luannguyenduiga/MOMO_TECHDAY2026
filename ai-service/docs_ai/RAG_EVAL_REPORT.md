@@ -1,5 +1,10 @@
 # Báo cáo đánh giá RAG — MOMO_HACKATHON
 
+> **Ghi chú 01/12/2026:** báo cáo này là bản đầu, chỉ đo bằng từ khoá. Kết quả mới, đo bằng embedding thật và đủ 4 tiêu chí (Retrieval, Context Relevance, Faithfulness, Answer Relevance), nằm trong mục "Kết quả đánh giá mô hình" của [README gốc](../../README.md). Ba chỗ trong bản này không đúng:
+> - **Precision@3 thật là 0,395**, không phải 0,938. Mỗi câu chỉ có trung bình khoảng 1,5 thủ đoạn đúng, nên precision@3 không thể bằng recall@3.
+> - Mục "Faithfulness (proxy)" thật ra là điểm của bộ tìm kiếm, không đo việc câu trả lời có bám nguồn hay không. Faithfulness thật đã đo bằng `scripts/eval_explain_risk.py`.
+> - `scripts/eval_rag_live.py` ở mục 7 không tồn tại; dùng `scripts/eval_rag.py` (bỏ `--offline`) và `scripts/eval_explain_risk.py`.
+
 **Ngày:** 2026-11-21  
 **Corpus:** `data/scams.json` — 100 thủ đoạn lừa đảo  
 **Index:** `data/scams_index.npz` — embedding `gemini-embedding-001`, 3072 chiều  

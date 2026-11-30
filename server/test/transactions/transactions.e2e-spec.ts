@@ -17,7 +17,9 @@ describe('Transactions (e2e)', () => {
 
     app = module.createNestApplication();
     app.setGlobalPrefix('api');
-    app.useGlobalPipes(new ValidationPipe({ whitelist: true, transform: true }));
+    app.useGlobalPipes(
+      new ValidationPipe({ whitelist: true, transform: true }),
+    );
     app.useGlobalFilters(new AllExceptionsFilter());
     await app.init();
 
@@ -54,6 +56,7 @@ describe('Transactions (e2e)', () => {
       expect(tx).toHaveProperty('counterparty');
       expect(tx).toHaveProperty('note');
       expect(tx).toHaveProperty('category');
+      expect(['rule', 'ai', 'user']).toContain(tx.categorySource);
       expect(tx).toHaveProperty('createdAt');
     });
 
@@ -150,6 +153,7 @@ describe('Transactions (e2e)', () => {
         .send({ category: 'shopping' })
         .expect(200);
       expect(res.body.category).toBe('shopping');
+      expect(res.body.categorySource).toBe('user');
     });
 
     it('user khác không cập nhật được giao dịch của user này → 404', async () => {

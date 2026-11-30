@@ -102,7 +102,7 @@ async def chat(body: ChatRequest, *, llm: LLMClient, rag: ScamIndex, settings: S
         )
         by_id = {s["id"]: s for s in rag.scams}
         for m in matches:
-            if m.score < settings.rag_match_min_score * 0.6:  # chat chấp nhận khớp lỏng hơn explain-risk
+            if m.score < settings.rag_min_score(m.via, chat=True):
                 continue
             s = by_id[m.id]
             guides.append(

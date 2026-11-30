@@ -15,7 +15,7 @@ def make_settings(**overrides: Any) -> Settings:
     values: dict[str, Any] = {
         "ai_internal_key": TEST_KEY,
         "ai_api_key": "fake",
-        "ai_api_key1": "",  # config.py nạp .env bằng load_dotenv: không để key thật lọt vào test
+        "ai_api_key1": "",  # không để key thứ hai trong biến môi trường máy dev lọt vào test
         "fallback_ai_base_url": "",
         "fallback_ai_model": "",
         # Cố định cache, không phụ thuộc CACHE_* trong .env thật

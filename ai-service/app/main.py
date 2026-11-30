@@ -32,6 +32,7 @@ def create_app(
     cache: MemoryTTLCache | None = None,
 ) -> FastAPI:
     settings = settings or get_settings()
+    settings.validate_required()
     app = FastAPI(title="Khoan Da AI service", version="0.1.0")
     app.state.settings = settings
     app.state.llm = llm or LLMClient(settings)

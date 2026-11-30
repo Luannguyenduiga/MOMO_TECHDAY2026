@@ -1,6 +1,6 @@
 # Note.md — Việc cần làm phần AI và BE để kịp nộp 3/12
 
-Cập nhật: 30/11/2026. Kế hoạch tổng: [docs/KE_HOACH_TIEP_THEO.md](../docs/KE_HOACH_TIEP_THEO.md). Luồng demo A–D: file ý tưởng `docs/Khoan_Da_Bao_Cao_v2.docx`.
+Cập nhật: 01/12/2026 (nhánh `fix/rag-explain-and-bugs`). Kế hoạch tổng: [docs/KE_HOACH_TIEP_THEO.md](../docs/KE_HOACH_TIEP_THEO.md). Luồng demo A–D: file ý tưởng `docs/Khoan_Da_Bao_Cao_v2.docx`.
 
 **Nguyên tắc:** demo chạy trọn luồng A–D trên môi trường deploy, cả khi có AI lẫn khi mất AI, quan trọng hơn mọi tính năng mới. Bỏ hẳn agent "hỏi lại trước khi chuyển" (mục 4 của kế hoạch); chỉ đưa vào slide "hướng phát triển".
 
@@ -72,13 +72,16 @@ Trước giờ demo: mở app 1 lần để chắc đã thức; thử đăng nh�
 - ✅ Không lặp ý: `require_no_repeated_advice()` kiểm các cụm lời khuyên xuất hiện > 1 lần. Prompt rule 9 bổ sung.
 - ✅ BUG-08 sửa: `without_free_text()` loại `note`/`counterparty`/`name` khỏi tập số hợp lệ.
 
-### A4 · P1 · `explain-risk` khớp sai thủ đoạn — ⚠️ CÒN TỒN TẠI
+### A4 · P1 · `explain-risk` khớp sai thủ đoạn — ✅ XONG (01/12)
 
 **File:** `ai-service/app/services/explain_risk.py`, `ai-service/app/config.py`, `ai-service/app/prompts/explain_risk.md`
 
 - Nội dung "nap luot choi tai F88" bị khớp "Thuê tài khoản quảng cáo Facebook, Google chạy bùng tiền". Cần tăng ngưỡng điểm RAG hoặc tạo câu truy vấn RAG từ `reasons` thay vì nguyên nội dung.
 - `explain-risk` hay chép gần nguyên ví dụ mẫu trong prompt: viết lại ví dụ cho đa dạng.
 - **Xong khi:** 5 kịch bản demo đều khớp đúng thủ đoạn hoặc không gắn `scamMatch`.
+- ✅ Đã sửa: ngưỡng riêng theo cách tìm (`Settings.rag_min_score`): embedding 0,72 (câu bình thường đạt tới 0,697), từ khoá giữ 0,55; chat 0,65 / 0,33. `ScoredScamMatch.via` cho biết cách tìm.
+- ✅ Prompt nhận `scamMatch.whatToDo` (≤ 3 ý, từ nguồn chính thống), bỏ ví dụ "gọi lại cho người quen"/"chờ thêm", cấm khuyên chung chung khi mức `high`.
+- Đo lại 43 tình huống: Faithfulness 85,7% → **100%**, Answer Relevance 4,36 → **5,0/5**, câu bình thường bị gắn nhầm 12/12 → **0/12** (README mục "Kết quả đánh giá mô hình").
 
 ### A5 · P1 · Thử `extract` với ảnh thật — ❌ CHƯ A LÀM
 
@@ -87,11 +90,13 @@ Trước giờ demo: mở app 1 lần để chắc đã thức; thử đăng nh�
 - Tạo `tests/images/` với ~10 ảnh: lời mời đầu tư, tin nhắn "làm nhiệm vụ", shop giả, tin nhắn giả ngân hàng có link, lịch sử chuyển khoản.
 - Kiểm `text` và `links[]` AI đọc được, đo độ trễ (ảnh ACB: ~3,6 s).
 
-### A6 · P2 · Đo RAG bằng embedding thật — ❌ CHƯ A LÀM
+### A6 · P2 · Đo RAG bằng embedding thật — ✅ XONG (01/12)
 
 **File:** `ai-service/scripts/eval_rag.py`, `ai-service/docs_ai/RAG_EVAL_REPORT.md`
 
-- `docs_ai/RAG_EVAL_REPORT.md` hiện mới đo bằng từ khoá (Hit@1=1.0, MRR=1.0 trên 43 query). Chạy `scripts/eval_rag.py` với `gemini-embedding-001`, cập nhật báo cáo (số liệu cho slide).
+- `scripts/eval_rag.py`: Retrieval + Context Relevance, embedding và từ khoá, thêm 12 câu bình thường (`--offline` = chỉ từ khoá).
+- `scripts/eval_explain_risk.py`: Faithfulness + Answer Relevance bằng LLM-as-judge; kết quả từng câu ở `data/rag_eval/`.
+- Số liệu đưa vào README. `RAG_EVAL_REPORT.md` thêm ghi chú sửa số sai (precision@3 thật là 0,395).
 
 ### A7 · P2 · Fine-tune — ⚠️ GIỮ NGUYÊN V1
 
@@ -112,12 +117,14 @@ Trước giờ demo: mở app 1 lần để chắc đã thức; thử đăng nh�
 - CORS, `WEBAUTHN_RP_ID`/`WEBAUTHN_ORIGIN`, `FOLLOWUP_DELAY_SECONDS=60` cho demo đã có trong `.env.example`.
 - **Còn cần:** chọn VPS hoặc Render/Neon/Vercel, đặt biến môi trường thật, kiểm tra từ điện thoại qua HTTPS.
 
-### B2 · P0 · Test e2e cho 4 luồng A–D — ⚠️ VIẾT XONG, DB TEST KHÔNG CHẠY
+### B2 · P0 · Test e2e cho 4 luồng A–D — ✅ XONG (01/12)
 
 **File:** `server/test/flows/flows.e2e-spec.ts` (mới), `server/test/helpers/test-app.ts`
 
 - File test đã viết đủ 4 luồng A–D. Khi chạy `pnpm run test:e2e` trên máy không có DB `khoanda_test` → toàn bộ `beforeAll` timeout 5s, 131/206 test fail.
-- **Còn cần:** chạy lại khi DB `khoanda_test` đang sống. Đây cũng là checklist chạy tay cùng FE trên môi trường deploy.
+- ✅ 01/12: **206/206 e2e pass** trên `khoanda_test` (bật `docker start khoanda_db_local`). Lỗi cũ là do chạy song song nhiều worker cùng dựng app → quá giờ; `jest-e2e.json` đặt `maxWorkers: 1`.
+- ✅ Sửa `topup.e2e-spec.ts`: xoá biến `TOPUP_BANK_*` thì ConfigModule lấy lại từ `server/.env` của máy dev → đặt chuỗi rỗng.
+- Vẫn dùng làm checklist chạy tay cùng FE trên môi trường deploy.
 
 ### B3 · P0 · Kịch bản demo cố định — ⚠️ CHA CHỐT
 
@@ -126,14 +133,14 @@ Trước giờ demo: mở app 1 lần để chắc đã thức; thử đăng nh�
 - Chưa chốt 4–5 kịch bản (người nhận, số tiền, nội dung, ảnh) vào `docs/KICH_BAN_DEMO.md`.
 - Cache AI ở AI service đã không có `userId` → các phiên demo khác nhau sẽ trúng cache. Cần chạy trước ngày 2/12 để warm cache.
 
-### B4 · P0 · Sạch lint trước khi đóng băng — ⚠️ CÒN LỖI NO-UNSAFE
+### B4 · P0 · Sạch lint trước khi đóng băng — ⚠️ `src/` SẠCH, TEST CŨ CÒN NO-UNSAFE
 
 **File:** `server/src/assistant/assistant.service.ts`, `server/test/helpers/test-app.ts`, `server/test/**/*.e2e-spec.ts`
 
 - `src/assistant/assistant.service.ts` đã sửa định dạng prettier.
 - `test/helpers/test-app.ts` và các file test cũ còn nhiều lỗi `no-unsafe-*` (không chặn build). Chạy `pnpm exec eslint "{src,apps,libs,test}/**/*.ts"` để kiểm tra.
 
-### B5 · P1 · Trả `categorySource` cho FE — ❌ CHƯA LÀM
+### B5 · P1 · Trả `categorySource` cho FE — ✅ BE XONG (01/12), FE chưa hiện nhãn
 
 **File:** `server/src/transactions/dto/transaction.dto.ts`, `server/src/transactions/transactions.service.ts`, `server/docs_server/API.md`
 
@@ -141,41 +148,42 @@ Trước giờ demo: mở app 1 lần để chắc đã thức; thử đăng nh�
 - FE không hiện được nhãn "AI đã phân loại" — điểm cộng khi demo luồng A.
 - Cần thêm `categorySource: CategorySource` vào `TransactionResponseDto` và `toDto()`, cập nhật `API.md`.
 
-### B6 · P1 · Luật nội dung "hối thúc, đe doạ" — ❌ CHƯA LÀM
+### B6 · P1 · Luật nội dung "hối thúc, đe doạ" — ✅ XONG (01/12)
 
 **File:** `server/src/risk/risk.rules.ts`, test: `server/test/risk/risk.rules.spec.ts`
 
 - Tin nhắn giả VNeID ("tài khoản sắp bị khoá", "cập nhật ngay", "hạn chót 24h") hiện chỉ ra `medium` (60). `ACCOUNT_ALERT_RE` có `sap bi khoa` nhưng chưa có `han chot`, `trong 24h`, `ngay lap tuc`.
 - Cần mở rộng `ACCOUNT_ALERT_RE` hoặc thêm luật `URGENCY_PRESSURE` riêng để kịch bản này lên `high`. Có test cho cả trường hợp không bắt nhầm thông báo thật của ngân hàng.
+- ✅ Thêm luật `URGENCY_PRESSURE` (15 điểm): "hạn chót", "trong 24h/30 phút", "ngay lập tức", "khẩn cấp", "nếu không… sẽ bị khoá". Chỉ tính khi có link (tin OTP thật có "trong 5 phút" nhưng không có link). Tin VNeID giả 60 → **75 (high)**. Có câu dự phòng trong `fallback.ts`.
 
 ### B7 · P2 · Linh tinh — ⚠️ MỘT PHẦN
 
 **File:** `server/src/notifications/notifications.service.ts`, `server/src/main.ts`, `server/src/auth/auth.service.ts`
 
-- **BUG-09 (chưa chốt):** `toNotificationDto()` dùng `n.sendAt` cho trường `createdAt` thay vì `n.createdAt`. Cần xác nhận với FE là cố ý hay sửa.
+- **BUG-09 (đã chốt: không phải lỗi):** `createdAt` trả FE là lúc thông báo hiện ra (`sendAt`); thông báo nhắc lại tạo lúc chuyển nhưng 15 phút sau mới hiện, danh sách cũng sắp theo `sendAt`. Đã thêm chú thích + test.
 - Swagger `/docs` đang mở công khai: giữ cho ban giám khảo xem.
 - Cron xoá tài khoản demo quá 24h đã có trong `auth.service.ts`, chạy mỗi giờ.
 
 ---
 
-## Tổng kết tiến độ (30/11)
+## Tổng kết tiến độ (01/12)
 
 | Mục                       | Trạng thái                          |
 | -------------------------- | ------------------------------------- |
 | A1 Dự phòng nhiều tầng | ✅ Xong                               |
 | A2 Cache demo              | ✅ Xong                               |
 | A3 Sửa chat               | ✅ Xong                               |
-| A4 explain-risk RAG        | ⚠️ Còn lỗi khớp sai thủ đoạn  |
+| A4 explain-risk RAG        | ✅ Xong (01/12)                       |
 | A5 Thử extract ảnh thật | ❌ Chưa làm                         |
-| A6 Đo RAG embedding thật | ❌ Chưa làm (P2)                    |
+| A6 Đo RAG embedding thật | ✅ Xong (01/12)                       |
 | A7 Fine-tune               | ⚠️ Giữ v1 (4B, 94,2%)              |
 | B1 Deploy                  | ✅ Code xong, cần deploy thật       |
-| B2 E2e luồng A–D         | ⚠️ Viết xong, DB test không chạy |
+| B2 E2e luồng A–D         | ✅ 206/206 pass (01/12)               |
 | B3 Kịch bản demo         | ⚠️ Chưa chốt kịch bản           |
-| B4 Lint                    | ⚠️ Còn lỗi no-unsafe trong test   |
-| B5 categorySource          | ❌ Chưa làm                         |
-| B6 Luật hối thúc        | ❌ Chưa làm                         |
-| B7 Linh tinh               | ⚠️ BUG-09 chưa chốt               |
+| B4 Lint                    | ⚠️ `src/` sạch, test cũ còn no-unsafe |
+| B5 categorySource          | ✅ BE xong, FE chưa hiện nhãn          |
+| B6 Luật hối thúc        | ✅ Xong (01/12)                       |
+| B7 Linh tinh               | ✅ BUG-09 chốt: không phải lỗi        |
 
 ---
 
@@ -203,13 +211,14 @@ Trước giờ demo: mở app 1 lần để chắc đã thức; thử đăng nh�
 | BUG-06 | `/v1/chat`: `validate()` không bắt reply lộ công thức tính                                                               | ✅ Đã sửa — `require_no_formula()`         |
 | BUG-07 | `/v1/chat`: `validate()` không bắt reply lặp lời khuyên                                                                   | ✅ Đã sửa — `require_no_repeated_advice()` |
 | BUG-08 | `/v1/chat`: số trong `note`/`counterparty` của bên thứ ba lọt vào `allowed` → model trả số bịa không bị reject | ✅ Đã sửa — `without_free_text()`          |
+| BUG-09 | `toNotificationDto()` trả `sendAt` cho `createdAt` | ✅ Không phải lỗi — `sendAt` là lúc thông báo hiện ra (nhắc lại sau 15 phút); thêm chú thích + test |
+| BUG-10 | `chat()` ở BE không qua `cached()` | ✅ Đã sửa — cache theo `userId` + câu hỏi + lịch sử + số liệu |
+| BUG-11 | `config.py`: thiếu `AI_API_KEY` vẫn khởi động; `AI_INTERNAL_KEY` đọc sai tên biến (`AI_INTERNAL_API_KEY`), thiếu thì dùng mặc định `internal-key` | ✅ Đã sửa — bỏ `os.getenv`, `create_app()` dừng ngay nếu thiếu `AI_INTERNAL_KEY`/`AI_API_KEY`; biến để trống vẫn lấy giá trị mặc định như cũ |
+| BUG-12 | `TransactionResponseDto` thiếu `categorySource` | ✅ Đã sửa BE + `API.md` (FE chưa hiện nhãn "AI đã phân loại") |
+| BUG-13 | Tin VNeID giả chỉ ra `medium` | ✅ Đã sửa — luật `URGENCY_PRESSURE`, tin VNeID giả lên 75 (`high`) |
+| BUG-14 | RAG embedding dùng chung ngưỡng 0,55 với từ khoá → câu bình thường bị gắn thủ đoạn (12/12) | ✅ Đã sửa — ngưỡng embedding 0,72 (0/12) |
+| BUG-15 | `explain-risk` chép ví dụ "gọi lại cho người quen" vào mọi tình huống | ✅ Đã sửa — prompt nhận `whatToDo`, Faithfulness 85,7% → 100% |
 
 ### Cần sửa
 
-| Mã    | Mức | Lỗi                                                                                                                                                                                                           | File cần sửa                                                                                          | Trạng thái           |
-| ------ | ---- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- | ---------------------- |
-| BUG-09 | P1   | `toNotificationDto()` dùng `n.sendAt` cho trường `createdAt` thay vì `n.createdAt` — FE hiển thị sai thời điểm tạo thông báo                                                              | `server/src/notifications/notifications.service.ts:14`                                                | ❌ Chưa chốt với FE |
-| BUG-10 | P1   | `ai-client.service.ts`: `chat()` gọi thẳng `post()` không qua `cached()` → chat không được cache ở BE (chỉ cache ở AI service). Không nhất quán với `explainRisk`, `summarizeMonth` | `server/src/ai-client/ai-client.service.ts:68`                                                        | ❌ Chưa sửa          |
-| BUG-11 | P1   | `config.py`: `ai_api_key: str = os.getenv("AI_API_KEY")` — nếu biến không có thì nhận `None`, Pydantic không raise lỗi khi khởi động → service chạy rồi mới lỗi khi gọi model          | `ai-service/app/config.py:22`                                                                         | ❌ Chưa sửa          |
-| BUG-12 | P1   | `TransactionResponseDto` thiếu trường `categorySource` — FE không hiện được nhãn "AI đã phân loại" (liên quan B5)                                                                           | `server/src/transactions/dto/transaction.dto.ts`, `server/src/transactions/transactions.service.ts` | ❌ Chưa sửa          |
-| BUG-13 | P1   | Luật `ACCOUNT_ALERT` chưa bắt được cụm hối thúc `han chot`, `trong 24h`, `ngay lap tuc` → tin nhắn giả VNeID chỉ ra `medium` thay vì `high` (liên quan B6)                          | `server/src/risk/risk.rules.ts`                                                                       | ❌ Chưa sửa          |
+Không còn lỗi mở trong bảng (01/12). Việc còn lại: FE hiện nhãn "AI đã phân loại" từ `categorySource` (B5), lint test cũ (B4), A5 thử ảnh thật, B3 chốt kịch bản demo.

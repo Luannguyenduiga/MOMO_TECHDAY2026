@@ -125,11 +125,14 @@ Giao dịch:
   "counterparty": { "name": "NGUYEN VAN A", "account": "0123456789", "bank": "VCB" },
   "note": "tien hang",
   "category": "shopping",
+  "categorySource": "ai",
   "createdAt": "2026-11-18T20:15:00+07:00"
 }
 ```
 
 Nhóm chi tiêu (`category`): `food` · `shopping` · `bills` · `transport` · `family` · `entertainment` · `health` · `transfer` · `other`
+
+Ai xếp nhóm (`categorySource`): `rule` (luật từ khoá) · `ai` (AI phân loại, FE hiện nhãn "AI đã phân loại") · `user` (người dùng tự sửa)
 
 Quy tắc:
 
@@ -357,7 +360,7 @@ Thông báo:
 | GET    | `/health`             |                                                                                                | `{ status: "ok" }`                            |
 | POST   | `/v1/extract`         | `{ kind: "transaction_history" \| "invitation" \| "payment_page", imageBase64?, url?, text? }` | Dữ liệu có cấu trúc theo `kind`          |
 | POST   | `/v1/explain-risk`    | `{ riskScore, level, reasons, transfer: { amount, recipient, note, sourceUrl } }`            | `{ explanation, scamMatch? }`                 |
-| POST   | `/v1/rag/search`      | `{ query, topK }`                                                                            | `{ matches: [ScamMatch & { score }] }`        |
+| POST   | `/v1/rag/search`      | `{ query, topK }`                                                                            | `{ matches: [ScamMatch & { score, via }] }`   |
 | POST   | `/v1/classify`        | `{ transactions: [{ id, counterparty, note, amount }] }`                                     | `{ results: [{ id, category, confidence }] }` |
 | POST   | `/v1/summarize-month` | `{ stats }` (số liệu Backend đã tính)                                                   | `{ summary }`                                 |
 | POST   | `/v1/chat`            | `{ message, history, context }`                                                              | `{ reply }`                                   |

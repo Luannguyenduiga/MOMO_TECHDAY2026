@@ -121,7 +121,7 @@ class ScamIndex:
             try:
                 q = (await llm.embed([query], timeout=embed_timeout))[0]
                 if q.shape[0] == self.dim:
-                    return self._top(self.vectors @ q, top_k)
+                    return self._top(self.vectors @ q, top_k, via="embedding")
                 logger.warning("RAG: embedding %d chiều, index %d chiều", q.shape[0], self.dim)
             except LLMError as exc:
                 logger.warning("RAG: embedding lỗi (%s), dùng từ khoá", exc)
@@ -145,7 +145,9 @@ class ScamIndex:
             scores[i] = min(1.0, 0.25 * phrase_hits + 0.5 * overlap)
         return self._top(scores, top_k, min_score=1e-6)
 
-    def _top(self, scores: np.ndarray, top_k: int, min_score: float = -1.0) -> list[ScoredScamMatch]:
+    def _top(
+        self, scores: np.ndarray, top_k: int, min_score: float = -1.0, via: str = "keyword"
+    ) -> list[ScoredScamMatch]:
         order = np.argsort(-scores, kind="stable")[:top_k]
         return [
             ScoredScamMatch(
@@ -154,6 +156,7 @@ class ScamIndex:
                 source=s["source"],
                 url=s.get("url"),
                 score=round(float(scores[i]), 4),
+                via=via,
             )
             for i in order
             if scores[i] >= min_score

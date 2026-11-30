@@ -4,6 +4,7 @@ import base64
 import io
 import json
 
+import numpy as np
 import pytest
 from fastapi.testclient import TestClient
 from PIL import Image
@@ -87,6 +88,36 @@ def test_explain_risk_omits_scam_match_when_nothing_matches():
     res = c.post("/v1/explain-risk", json=body, headers=H)
     assert res.status_code == 200
     assert "scamMatch" not in res.json()
+
+
+def test_explain_risk_sends_what_to_do_of_matched_scam_to_model():
+    c, fake = _client([j({"explanation": "Khoản 8.000.000đ này đáng ngờ. Bạn nên dừng chuyển tiền nhé."})])
+    res = c.post("/v1/explain-risk", json=RISK_BODY, headers=H)
+    assert res.status_code == 200
+    user_msg = fake.calls[0]["messages"][-1]["content"]
+    assert "Dừng chuyển tiền" in user_msg  # whatToDo của scam_task
+
+
+def _embed_client(cosine: float):
+    """Kho 1 thủ đoạn, vector [1, 0]; câu hỏi có cosine = `cosine` với thủ đoạn đó."""
+    fake = FakeChat([j({"explanation": "Khoản 8.000.000đ này đáng ngờ. Bạn nên dừng lại nhé."})])
+    q = [cosine, (1 - cosine**2) ** 0.5]
+    llm = make_llm(fake, embedder=FakeEmbedder([q]))
+    app = create_app(settings=make_settings(), llm=llm, rag=ScamIndex(SCAMS, np.array([[1.0, 0.0]])))
+    return TestClient(app)
+
+
+def test_explain_risk_embedding_below_threshold_attaches_no_scam():
+    # Câu bình thường ("đóng học phí cho con") đạt ~0,70 với embedding: không được gắn thủ đoạn
+    res = _embed_client(0.70).post("/v1/explain-risk", json=RISK_BODY, headers=H)
+    assert res.status_code == 200
+    assert "scamMatch" not in res.json()
+
+
+def test_explain_risk_embedding_above_threshold_attaches_scam():
+    res = _embed_client(0.80).post("/v1/explain-risk", json=RISK_BODY, headers=H)
+    assert res.status_code == 200
+    assert res.json()["scamMatch"]["id"] == "scam_task"
 
 
 # ---------- classify ----------
