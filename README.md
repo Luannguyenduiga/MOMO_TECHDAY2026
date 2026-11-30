@@ -217,36 +217,26 @@ Bộ đánh giá gồm 379 lô với 1.927 giao dịch, tự sinh và tách riê
 
 Luồng được đánh giá là `/v1/explain-risk`: tìm thủ đoạn giống nhất trong kho 100 thủ đoạn, rồi Gemini viết 1–3 câu giải thích. Bộ đánh giá gồm 43 tình huống lừa đảo thuộc 12 nhóm thủ đoạn, cộng thêm 12 câu giao dịch bình thường để kiểm tra RAG có gắn nhầm không. Đánh giá theo **4 tiêu chí**, đo hai lần: trước và sau khi sửa (01/12/2026).
 
-| # | Tiêu chí | Câu hỏi | Lần 1 (30/11) | **Sau khi sửa (01/12)** |
-|---|---|---|---|---|
-| 1 | **Retrieval** | Thủ đoạn đúng có nằm trong kết quả tìm được không? | Hit@1 100% · MRR 1,00 · Recall@3 95,0% | **Hit@1 100% · MRR 1,00 · Recall@3 95,0%** |
+| # | Tiêu chí                  | Câu hỏi                                                                                                    | Lần 1 (30/11)                                                                               | **Sau khi sửa (01/12)**                                                       |
+| - | --------------------------- | ------------------------------------------------------------------------------------------------------------ | -------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------ |
+| 1 | **Retrieval**         | Thủ đoạn đúng có nằm trong kết quả tìm được không?                                             | Hit@1 100% · MRR 1,00 · Recall@3 95,0%                                                     | **Hit@1 100% · MRR 1,00 · Recall@3 95,0%**                                   |
 | 2 | **Context Relevance** | Thủ đoạn được gắn vào có đúng tình huống không? Câu bình thường có bị gắn nhầm không? | Câu lừa đảo gắn đúng 43/43, nhưng câu bình thường bị gắn nhầm **12/12** | **Câu lừa đảo gắn đúng 43/43, câu bình thường bị gắn nhầm 0/12** |
-| 3 | **Faithfulness** | Lời giải thích có bám dữ liệu, không bịa không? | 85,7% (36/42) | **100% (41/41)** |
-| 4 | **Answer Relevance** | Lời giải thích có giúp người dùng hiểu vì sao đáng ngờ và nên làm gì không? | 4,36 / 5 | **5,0 / 5** |
+| 3 | **Faithfulness**      | Lời giải thích có bám dữ liệu, không bịa không?                                                    | 85,7% (36/42)                                                                                | **100% (41/41)**                                                               |
+| 4 | **Answer Relevance**  | Lời giải thích có giúp người dùng hiểu vì sao đáng ngờ và nên làm gì không?                | 4,36 / 5                                                                                     | **5,0 / 5**                                                                    |
 
 Cách đo: tiêu chí 1 và 2 chấm tự động theo đáp án ([scripts/eval_rag.py](ai-service/scripts/eval_rag.py)). Tiêu chí 3 và 4 chấm bằng LLM-as-judge, Gemini làm giám khảo theo hướng dẫn chấm cụ thể ([scripts/eval_explain_risk.py](ai-service/scripts/eval_explain_risk.py)); kết quả từng câu nằm trong [data/rag_eval/](ai-service/data/rag_eval/). Lời giải thích được sinh với cấu hình thật, ngân sách 3,6 giây: độ trễ p50 2,0 giây, p95 3,2 giây. Có 2/43 câu quá giờ; khi đó backend dùng câu giải thích soạn sẵn nên người dùng vẫn nhận được cảnh báo.
 
 **Retrieval: so sánh hai cách tìm**
 
-| Chỉ số | Embedding (`gemini-embedding-001`, đang dùng) | Từ khoá (dự phòng khi embedding lỗi) |
-|---|---|---|
-| Hit@1 | 100% | 100% |
-| Recall@3 | 95,0% | 93,8% |
-| Điểm của kết quả đúng | thấp nhất 0,751 · trung vị 0,835 | trung vị 1,00 |
-| Điểm cao nhất ở câu bình thường | 0,697 | 0,58 |
-| Ngưỡng gắn thủ đoạn | **0,72** | 0,55 |
+| Chỉ số                                | Embedding (`gemini-embedding-001`, đang dùng) | Từ khoá (dự phòng khi embedding lỗi) |
+| --------------------------------------- | ------------------------------------------------- | ----------------------------------------- |
+| Hit@1                                   | 100%                                              | 100%                                      |
+| Recall@3                                | 95,0%                                             | 93,8%                                     |
+| Điểm của kết quả đúng            | thấp nhất 0,751 · trung vị 0,835              | trung vị 1,00                            |
+| Điểm cao nhất ở câu bình thường | 0,697                                             | 0,58                                      |
+| Ngưỡng gắn thủ đoạn               | **0,72**                                    | 0,55                                      |
 
-**Đã sửa gì sau lần đo 1**
-
-- **Ngưỡng riêng cho từng cách tìm.** Với embedding, câu bình thường vẫn đạt điểm cao. Ví dụ "đóng học phí học kỳ 2 cho con" khớp "giả mạo thu học phí" ở điểm 0,697, nên ngưỡng chung 0,55 khiến cả 12/12 câu bình thường bị gắn thủ đoạn. Nay embedding dùng ngưỡng 0,72: vẫn gắn đúng 43/43 câu lừa đảo (thấp nhất 0,751) và không gắn câu bình thường nào. Tìm bằng từ khoá có thang điểm khác nên giữ ngưỡng 0,55.
-- **Lời khuyên lấy từ nguồn chính thống.** Ở lần đo 1, 5/6 lỗi Faithfulness có chung một nguyên nhân: prompt đưa ví dụ "gọi lại cho người quen", và model chép câu này vào cả tình huống lừa cọc thuê nhà hay xin mã OTP. Lời khuyên cũng hay quá nhẹ ("chờ thêm một chút"). Nay prompt nhận thêm phần "cách xử lý" (`whatToDo`) của thủ đoạn tìm được, lấy từ cảnh báo của Bộ Công an và Ngân hàng Nhà nước, và cấm khuyên chung chung. Ví dụ với kiểu lừa chuyển nhầm tiền, AI giờ khuyên *"không tự chuyển trả cho người lạ mà nên báo ngân hàng để xử lý tra soát"*.
-- Từ đầu không có câu nào bịa số tiền, vì lớp chặn bằng code loại mọi con số không có trong dữ liệu.
-
-**Hạn chế của cách đo:** giám khảo cũng là Gemini nên có thể chấm dễ (điểm 5/5 tuyệt đối nên được xem là cận trên); bộ thử còn nhỏ (43 câu) và do nhóm tự viết, mô tả khá rõ ràng, nên với câu chữ lộn xộn của người dùng thật, kết quả có thể thấp hơn.
-
-Báo cáo RAG đầu tiên (ngày 21/11, chỉ đo bằng từ khoá): [RAG_EVAL_REPORT.md](ai-service/docs_ai/RAG_EVAL_REPORT.md).
-
-### Trong quá trình phát triển
+### Công cụ AI hổ trợ trong quá trình phát triển
 
 | Công cụ                                                 | Dùng để                                                          |
 | --------------------------------------------------------- | ------------------------------------------------------------------- |
