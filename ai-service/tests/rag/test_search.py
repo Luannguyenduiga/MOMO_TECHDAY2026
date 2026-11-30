@@ -167,6 +167,7 @@ def test_endpoint_returns_matches_with_source_and_score(client):
         "source": "Bộ Công an",
         "url": None,
         "score": 1.0,
+        "via": "embedding",
     }
 
 

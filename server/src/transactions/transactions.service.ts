@@ -22,6 +22,7 @@ export function toDto(t: Transaction): TransactionResponseDto {
     },
     note: t.note,
     category: t.category,
+    categorySource: t.categorySource,
     createdAt: toVNIso(t.createdAt),
   };
 }

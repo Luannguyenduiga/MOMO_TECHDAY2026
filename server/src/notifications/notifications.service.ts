@@ -9,6 +9,10 @@ import { NotificationDto, PushSubscribeDto } from './dto/notification.dto';
 
 const LIST_LIMIT = 50;
 
+/**
+ * `createdAt` trả cho FE là lúc thông báo hiện ra với người dùng (`sendAt`), không phải lúc tạo bản ghi:
+ * thông báo nhắc lại được tạo ngay lúc chuyển tiền nhưng 15 phút sau mới hiện. Danh sách cũng sắp theo `sendAt`.
+ */
 export function toNotificationDto(n: Notification): NotificationDto {
   return {
     id: n.id,

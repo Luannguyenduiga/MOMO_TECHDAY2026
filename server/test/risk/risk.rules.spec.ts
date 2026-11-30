@@ -281,6 +281,63 @@ describe('risk.rules (unit)', () => {
       });
     });
 
+    describe('URGENCY_PRESSURE', () => {
+      const vneid =
+        'VNeID: Tài khoản định danh của bạn sắp bị khoá. Hạn chót cập nhật trong 24h, vui lòng truy cập ngay lập tức https://vneid-capnhat.top';
+      const has = (text: string, hasLink: boolean) =>
+        assessContent({ text, reportedAccounts: [], hasLink }).reasons.some(
+          (r) => r.code === 'URGENCY_PRESSURE',
+        );
+
+      it.each([
+        'Hạn chót xác minh là hôm nay',
+        'Cập nhật trong 24h tại link',
+        'Vui lòng xử lý trong vòng 30 phút',
+        'Truy cập ngay lập tức',
+        'Nếu không cập nhật tài khoản sẽ bị khoá',
+      ])('"%s" + link → URGENCY_PRESSURE', (text) => {
+        expect(has(text, true)).toBe(true);
+      });
+
+      it('không có link → không tính (tin OTP thật cũng có "trong 5 phút")', () => {
+        expect(
+          has(
+            'Ma OTP cua ban la 123456, co hieu luc trong 5 phut. Khong chia se cho bat ky ai',
+            false,
+          ),
+        ).toBe(false);
+      });
+
+      it('tin VNeID giả (trước đây 60 điểm, medium): thêm hối thúc → high', () => {
+        // Như Note.md B6: ACCOUNT_ALERT 35 + lý do từ luật link (rút gọn 15, không https 10) = 60
+        const linkReasons = [
+          { code: 'LINK_SHORTENER' as const, message: 'Link rút gọn' },
+          { code: 'LINK_NO_HTTPS' as const, message: 'Không https' },
+        ];
+        const r = assessContent({
+          text: vneid,
+          reportedAccounts: [],
+          hasLink: true,
+          extraReasons: linkReasons,
+        });
+        const codes = r.reasons.map((x) => x.code);
+        expect(codes).toEqual(
+          expect.arrayContaining(['ACCOUNT_ALERT', 'URGENCY_PRESSURE']),
+        );
+        expect(r.riskScore).toBe(75);
+        expect(r.level).toBe('high');
+      });
+
+      it('thông báo biến động số dư có link → không tính', () => {
+        expect(
+          has(
+            'TK 0123 +500,000VND luc 10:30. Chi tiet tai https://vcb.com.vn',
+            true,
+          ),
+        ).toBe(false);
+      });
+    });
+
     it('nội dung có tài khoản bị ≥3 người báo cáo → medium', () => {
       const r = assessContent({
         text: 'chuyển tiền cho 0987654321',

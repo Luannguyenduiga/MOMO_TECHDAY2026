@@ -52,10 +52,11 @@ describe('Nạp tiền – chế độ giả lập (e2e)', () => {
   const auth = (r: any) => r.set('Authorization', `Bearer ${token}`);
 
   beforeAll(async () => {
+    // Chuỗi rỗng, không xoá biến: xoá thì ConfigModule lấy lại giá trị từ server/.env của máy dev
     app = await makeApp({
-      TOPUP_MODE: undefined,
-      TOPUP_BANK_BIN: undefined,
-      TOPUP_BANK_ACCOUNT: undefined,
+      TOPUP_MODE: '',
+      TOPUP_BANK_BIN: '',
+      TOPUP_BANK_ACCOUNT: '',
     });
     token = await demoToken(app);
   });

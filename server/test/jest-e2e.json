@@ -5,6 +5,7 @@
   "testRegex": "test/.*\\.e2e-spec\\.ts$",
   "setupFiles": ["<rootDir>/test/setup-env.ts"],
   "globalSetup": "<rootDir>/test/global-setup.ts",
+  "maxWorkers": 1,
   "transform": {
     "^.+\\.ts$": ["ts-jest", {
       "tsconfig": {

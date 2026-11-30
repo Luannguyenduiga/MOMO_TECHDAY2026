@@ -4,6 +4,7 @@ import {
   AI_CLASSIFY_TIMEOUT_MS,
   AI_TIMEOUT_MS,
 } from '../../src/ai-client/ai-client.service';
+import type { ChatInput } from '../../src/ai-client/ai-client.types';
 import { fallbackExplanation } from '../../src/ai-client/fallback';
 
 const INPUT = {
@@ -134,6 +135,31 @@ describe('AiClientService', () => {
     };
     await s.summarizeMonth('u1', stats);
     await s.summarizeMonth('u1', { ...stats, totalOut: 2 });
+    expect(f).toHaveBeenCalledTimes(2);
+  });
+
+  it('chat: cache theo user + câu hỏi + số liệu; số liệu đổi thì gọi lại', async () => {
+    const f = mockFetch(() => json({ reply: ' Còn 2.000.000đ. ' }));
+    const s = service();
+    const input: ChatInput = {
+      message: 'Còn bao nhiêu?',
+      history: [],
+      context: { balance: 1 },
+    };
+    expect(await s.chat('u1', input)).toBe('Còn 2.000.000đ.');
+    await s.chat('u1', input);
+    expect(f).toHaveBeenCalledTimes(1);
+    await s.chat('u2', input);
+    await s.chat('u1', { ...input, context: { balance: 2 } });
+    expect(f).toHaveBeenCalledTimes(3);
+  });
+
+  it('chat: reply rỗng → null, không cache', async () => {
+    const f = mockFetch(() => json({ reply: '  ' }));
+    const s = service();
+    const input: ChatInput = { message: 'x', history: [], context: {} };
+    expect(await s.chat('u1', input)).toBeNull();
+    await s.chat('u1', input);
     expect(f).toHaveBeenCalledTimes(2);
   });
 

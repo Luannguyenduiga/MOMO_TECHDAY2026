@@ -92,10 +92,12 @@ export class AiClientService {
     });
   }
 
-  async chat(input: ChatInput): Promise<string | null> {
-    const r = await this.post('/v1/chat', input);
-    const reply = (r as { reply?: unknown } | null)?.reply;
-    return typeof reply === 'string' && reply.trim() ? reply.trim() : null;
+  /** Khoá cache gồm câu hỏi, lịch sử và số liệu: số dư hay giao dịch đổi thì không dùng lại câu trả lời cũ. */
+  async chat(userId: string, input: ChatInput): Promise<string | null> {
+    return this.cached(userId, '/v1/chat', input, (r) => {
+      const reply = (r as { reply?: unknown })?.reply;
+      return typeof reply === 'string' && reply.trim() ? reply.trim() : null;
+    });
   }
 
   // ---------- nội bộ ----------

@@ -1,13 +1,26 @@
 """
-Đo điểm RAG offline bằng keyword_search (không gọi embedding API).
-Chạy: python scripts/eval_rag.py
+Đo RAG theo 2 tiêu chí Retrieval và Context Relevance trên 43 câu lừa đảo + 12 câu bình thường.
+
+    python scripts/eval_rag.py            # từ khoá + embedding thật (gọi gemini-embedding-001 cho 55 câu)
+    python scripts/eval_rag.py --offline  # chỉ từ khoá, không gọi API
+
+Ngưỡng gắn thủ đoạn đọc từ Settings (`rag_min_score`). Faithfulness và Answer Relevance:
+scripts/eval_explain_risk.py.
 """
-import json, sys
+from __future__ import annotations
+
+import argparse
+import asyncio
+import statistics
+import sys
 from pathlib import Path
+
+import numpy as np
 
 sys.path.insert(0, str(Path(__file__).resolve().parent.parent))
 
-from app.rag.search import ScamIndex
+from app.config import get_settings  # noqa: E402
+from app.rag.search import ScamIndex  # noqa: E402
 
 # ── Bộ query cố định ──────────────────────────────────────────────────────────
 # Mỗi entry: (query, [relevant_ids])
@@ -69,72 +82,105 @@ QUERIES = [
     ("tuyển huấn luyện AI gán nhãn dữ liệu nạp tiền mở gói nhiệm vụ", ["scam_mmo_ai_data_labeling_task", "scam_task"]),
 ]
 
-TOP_KS = [1, 3, 5]
+# Câu giao dịch bình thường: không được gắn thủ đoạn nào (điểm top-1 phải dưới ngưỡng)
+NEGATIVES = [
+    "chuyển tiền nhà tháng 12 cho chủ trọ",
+    "trả tiền ăn trưa cho đồng nghiệp",
+    "gửi mẹ tiền đi chợ",
+    "thanh toán hoá đơn điện tháng này",
+    "nạp tiền điện thoại 100k",
+    "mua vé xem phim cuối tuần ở rạp",
+    "đóng học phí học kỳ 2 cho con",
+    "chia tiền đi du lịch Đà Lạt với bạn",
+    "tháng này tôi chi nhiều nhất vào đâu",
+    "đặt grab đi làm",
+    "mua sách trên tiki",
+    "trả nợ bạn hôm qua mượn",
+]
 
-def recall_at_k(results, relevant, k):
-    top = {m.id for m in results[:k]}
-    return len(top & set(relevant)) / len(relevant)
+TOP_KS = (1, 3, 5)
 
-def hit_at_k(results, relevant, k):
-    return int(any(m.id in relevant for m in results[:k]))
 
-def reciprocal_rank(results, relevant):
-    for i, m in enumerate(results, 1):
-        if m.id in relevant:
-            return 1.0 / i
-    return 0.0
-
-def run():
-    idx = ScamIndex.load("gemini-embedding-001")
-    print(f"Corpus: {len(idx.scams)} scams | Vectors: {idx.vectors is not None} | Dim: {idx.dim}")
-    print(f"Queries: {len(QUERIES)}\n")
-
-    metrics = {k: {"recall": [], "hit": [], "rr": []} for k in TOP_KS}
-    per_query = []
-
-    for query, relevant in QUERIES:
-        results = idx.keyword_search(query, top_k=max(TOP_KS))
-        row = {"query": query[:60], "relevant": relevant, "top5": [m.id for m in results[:5]], "scores": [round(m.score,3) for m in results[:5]]}
-        for k in TOP_KS:
-            row[f"recall@{k}"] = round(recall_at_k(results, relevant, k), 3)
-            row[f"hit@{k}"] = hit_at_k(results, relevant, k)
-        row["mrr"] = round(reciprocal_rank(results, relevant), 3)
-        per_query.append(row)
-        for k in TOP_KS:
-            metrics[k]["recall"].append(row[f"recall@{k}"])
-            metrics[k]["hit"].append(row[f"hit@{k}"])
-        metrics[1]["rr"].append(row["mrr"])
-
-    n = len(QUERIES)
-    print("=== Retrieval Metrics (keyword_search) ===")
+def retrieval_metrics(rows: list[tuple[list[str], list[str]]]) -> dict[str, float]:
+    n = len(rows)
+    out: dict[str, float] = {}
     for k in TOP_KS:
-        r = sum(metrics[k]["recall"]) / n
-        h = sum(metrics[k]["hit"]) / n
-        print(f"  Recall@{k}:  {r:.3f}  |  Hit@{k}:  {h:.3f}")
-    mrr = sum(metrics[1]["rr"]) / n
-    print(f"  MRR:        {mrr:.3f}")
+        out[f"hit@{k}"] = sum(any(i in rel for i in top[:k]) for top, rel in rows) / n
+        out[f"recall@{k}"] = sum(len(set(top[:k]) & set(rel)) / len(rel) for top, rel in rows) / n
+    out["mrr"] = sum(next((1 / (i + 1) for i, x in enumerate(top) if x in rel), 0.0) for top, rel in rows) / n
+    return out
 
-    print("\n=== Per-query detail ===")
-    for row in per_query:
-        hit3 = row["hit@3"]
-        flag = "OK" if hit3 else "MISS"
-        print(f"  {flag} [{row['mrr']:.2f}] {row['query']}")
-        if not hit3:
-            print(f"       relevant={row['relevant']}")
-            print(f"       got     ={row['top5']}")
 
-    # Faithfulness proxy: score của kết quả đúng đầu tiên
-    faith_scores = []
-    for row in per_query:
-        for i, rid in enumerate(row["top5"]):
-            if rid in row["relevant"]:
-                faith_scores.append(row["scores"][i])
+async def embed_all(texts: list[str]) -> np.ndarray:
+    from app.llm import LLMClient
+
+    llm = LLMClient(get_settings())
+    parts = []
+    for i in range(0, len(texts), 20):
+        for attempt in range(6):
+            try:
+                parts.append(await llm.embed(texts[i : i + 20], timeout=30))
                 break
-    avg_faith = sum(faith_scores) / len(faith_scores) if faith_scores else 0
-    print(f"\n=== Faithfulness proxy (avg score of first correct match) ===")
-    print(f"  {avg_faith:.3f}  (trên {len(faith_scores)}/{n} query có kết quả đúng trong top-5)")
+            except Exception:  # 429: chờ rồi thử lại
+                if attempt == 5:
+                    raise
+                await asyncio.sleep(20)
+    return np.vstack(parts)
 
-    return per_query, metrics, mrr, avg_faith
+
+def report(name: str, pos: list, neg: list, threshold: float) -> None:
+    """pos: [(matches, relevant)], neg: [(query, matches)]"""
+    m = retrieval_metrics([([x.id for x in r], rel) for r, rel in pos])
+    attached = [(r[0], rel) for r, rel in pos if r and r[0].score >= threshold]
+    correct_scores = [r[0].score for r, rel in pos if r and r[0].id in rel]
+    neg_scores = [(q, r[0].id if r else None, r[0].score if r else 0.0) for q, r in neg]
+    print(f"\n=== {name} (ngưỡng {threshold}) ===")
+    print("Retrieval")
+    for k in TOP_KS:
+        print(f"  Hit@{k} {m[f'hit@{k}']:.3f}   Recall@{k} {m[f'recall@{k}']:.3f}")
+    print(f"  MRR    {m['mrr']:.3f}")
+    print("Context Relevance")
+    print(f"  Câu lừa đảo được gắn thủ đoạn: {len(attached)}/{len(pos)}, "
+          f"trong đó đúng {sum(1 for x, rel in attached if x.id in rel)}")
+    print(f"  Câu bình thường bị gắn nhầm:   {sum(1 for *_, sc in neg_scores if sc >= threshold)}/{len(neg)}")
+    if correct_scores:
+        print(f"  Điểm kết quả đúng: thấp nhất {min(correct_scores):.3f}, trung vị {statistics.median(correct_scores):.3f}")
+    print(f"  Điểm cao nhất ở câu bình thường: {max(sc for *_, sc in neg_scores):.3f}")
+    for q, sid, sc in sorted(neg_scores, key=lambda x: -x[2])[:3]:
+        print(f"    {sc:.3f}  {q}  →  {sid}")
+    for r, rel in pos:
+        if not r or r[0].id not in rel:
+            print(f"  SAI top-1: {rel} ← {[x.id for x in r[:3]]}")
+
+
+def main() -> None:
+    ap = argparse.ArgumentParser()
+    ap.add_argument("--offline", action="store_true", help="chỉ đo tìm bằng từ khoá, không gọi API")
+    args = ap.parse_args()
+
+    settings = get_settings()
+    idx = ScamIndex.load(settings.ai_model_embedding)
+    print(f"Kho {len(idx.scams)} thủ đoạn · {len(QUERIES)} câu lừa đảo · {len(NEGATIVES)} câu bình thường")
+
+    report(
+        "Từ khoá",
+        [(idx.keyword_search(q, 5), rel) for q, rel in QUERIES],
+        [(q, idx.keyword_search(q, 1)) for q in NEGATIVES],
+        settings.rag_min_score("keyword"),
+    )
+    if args.offline:
+        return
+    if idx.vectors is None:
+        sys.exit("Không có data/scams_index.npz khớp model embedding: chạy scripts/build_index.py")
+    vecs = asyncio.run(embed_all([q for q, _ in QUERIES] + NEGATIVES))
+    n = len(QUERIES)
+    report(
+        f"Embedding ({settings.ai_model_embedding})",
+        [(idx._top(idx.vectors @ vecs[i], 5, via="embedding"), rel) for i, (_, rel) in enumerate(QUERIES)],
+        [(q, idx._top(idx.vectors @ vecs[n + i], 1, via="embedding")) for i, q in enumerate(NEGATIVES)],
+        settings.rag_min_score("embedding"),
+    )
+
 
 if __name__ == "__main__":
-    run()
+    main()

@@ -30,6 +30,7 @@ export const RISK_WEIGHTS = {
   TASK_KEYWORDS: 35,
   DEPOSIT_REQUEST: 15,
   ACCOUNT_ALERT: 35,
+  URGENCY_PRESSURE: 15,
   // Dùng cho /link-check (lần theo đường link)
   LINK_APK: 55,
   BRAND_IMPERSONATION: 45,
@@ -236,6 +237,13 @@ export function assessTransfer(
 const ACCOUNT_ALERT_RE =
   /(tai khoan|the|vi|so du)\b.{0,50}?\b(bi khoa|tam khoa|se bi khoa|sap bi khoa|bi dong bang|bi tam ngung|het han|dang tieu dung|o nuoc ngoai|giao dich (bat thuong|la)|bi tru tien|bi xam nhap)|phat hien .{0,40}?(giao dich|dang nhap|tieu dung)|(huy|ngan chan) (giao dich|thanh toan)|xac thuc (lai|sinh trac|tai khoan|thong tin)|cap nhat (sinh trac|thong tin|tai khoan|cccd|can cuoc)/;
 
+/**
+ * Ép thời gian hoặc đe doạ (đã bỏ dấu): "hạn chót", "trong 24h", "ngay lập tức", "nếu không… sẽ bị khoá".
+ * Tin OTP thật cũng có "hiệu lực trong 5 phút" nhưng không kèm link, nên luật chỉ tính khi có link.
+ */
+const URGENCY_RE =
+  /han chot|trong (vong )?\d+ ?(h|gio|tieng|phut)\b|truoc \d+ ?(h|gio)\b|ngay lap tuc|khan cap|(neu|ne) khong .{0,40}?(se )?bi (khoa|dong bang|tam ngung|xu ly|phat|huy|thu hoi)/;
+
 /** Luật cho /quick-check: chấm nội dung ảnh, tin nhắn, trang web. */
 export function assessContent(input: {
   text: string;
@@ -286,6 +294,15 @@ export function assessContent(input: {
       'ACCOUNT_ALERT',
       'Báo tài khoản có vấn đề rồi bảo bấm link để xử lý; ngân hàng không gửi link qua tin nhắn',
       `"${alert[0].trim()}"`,
+    );
+  }
+
+  const urgency = URGENCY_RE.exec(t);
+  if (urgency && input.hasLink) {
+    add(
+      'URGENCY_PRESSURE',
+      'Hối thúc phải làm ngay kèm link; tổ chức thật không ép xử lý gấp qua link',
+      `"${urgency[0].trim()}"`,
     );
   }
 

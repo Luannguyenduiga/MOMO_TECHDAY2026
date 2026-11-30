@@ -35,6 +35,8 @@ const REASON_SENTENCE: Record<string, string> = {
   LINK_NO_HTTPS: 'Trang không dùng kết nối bảo mật (https).',
   ACCOUNT_ALERT:
     'Tin nhắn báo tài khoản có vấn đề rồi bảo bấm link để xử lý, trong khi ngân hàng không gửi link qua tin nhắn.',
+  URGENCY_PRESSURE:
+    'Tin nhắn hối thúc bạn phải xử lý gấp qua link, cách kẻ gian hay dùng để bạn không kịp suy nghĩ.',
 };
 
 const ACTION: Record<RiskLevel, string> = {

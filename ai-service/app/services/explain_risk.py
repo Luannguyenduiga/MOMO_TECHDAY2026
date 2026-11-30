@@ -17,6 +17,7 @@ from app.services import as_data
 
 MAX_TOKENS = 200
 MAX_SENTENCES = 3
+MAX_WHAT_TO_DO = 3
 
 # Câu quy kết người nhận ("đây là kẻ lừa đảo", "chắc chắn lừa đảo") – trái quy tắc giọng văn
 _ACCUSE_RE = re.compile(r"(ke|ten|nguoi) lua dao|chac chan (la )?lua|day la lua dao|la mot vu lua dao")
@@ -40,12 +41,15 @@ async def explain_risk(
     started = time.monotonic()
 
     scam_match: ScamMatch | None = None
+    what_to_do: list[str] = []
     query = build_query(body)
     if query:
         matches = await rag.search(query, 1, llm, embed_timeout=settings.rag_embed_timeout_seconds)
-        if matches and matches[0].score >= settings.rag_match_min_score:
+        if matches and matches[0].score >= settings.rag_min_score(matches[0].via):
             m = matches[0]
             scam_match = ScamMatch(id=m.id, title=m.title, source=m.source, url=m.url)
+            # Cách xử lý theo nguồn chính thống: lời khuyên bám đúng thủ đoạn thay vì câu chung chung
+            what_to_do = next((s.get("whatToDo", []) for s in rag.scams if s["id"] == m.id), [])[:MAX_WHAT_TO_DO]
 
     data = {
         "level": body.level,
@@ -57,7 +61,7 @@ async def explain_risk(
             "note": body.transfer.note,
             "sourceUrl": body.transfer.sourceUrl,
         },
-        "scamMatch": {"title": scam_match.title} if scam_match else None,
+        "scamMatch": {"title": scam_match.title, "whatToDo": what_to_do} if scam_match else None,
     }
     # Không cho riskScore vào tập số hợp lệ: model không được nhắc điểm rủi ro
     allowed = collect_numbers(data)
