@@ -1,0 +1,30 @@
+# Netlify: build frontend Vite trong thư mục client/.
+# VITE_API_URL đặt trong Netlify → Site configuration → Environment variables,
+# vd. https://khoanda-api.onrender.com/api (Vite nhúng giá trị lúc build).
+
+[build]
+  base = "client"
+  command = "npm ci && npm run build"
+  publish = "dist"
+  # Bỏ qua build nếu commit không đụng tới client/ (tiết kiệm phút build).
+  ignore = "git diff --quiet $CACHED_COMMIT_REF $COMMIT_REF -- ."
+
+[build.environment]
+  NODE_VERSION = "22"
+
+# SPA (react-router): mọi đường dẫn trả về index.html để F5 không bị 404.
+[[redirects]]
+  from = "/*"
+  to = "/index.html"
+  status = 200
+
+# Service worker phải luôn lấy bản mới, nếu không PWA giữ bản cũ sau khi deploy.
+[[headers]]
+  for = "/sw.js"
+  [headers.values]
+    Cache-Control = "no-cache"
+
+[[headers]]
+  for = "/assets/*"
+  [headers.values]
+    Cache-Control = "public, max-age=31536000, immutable"
