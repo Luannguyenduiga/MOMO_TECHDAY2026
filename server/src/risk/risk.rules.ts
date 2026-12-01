@@ -224,7 +224,7 @@ export function assessTransfer(
     if (gamblingSite(host)) {
       add(
         'GAMBLING_SITE',
-        'Trang cờ bạc / cá độ online — bất hợp pháp ở VN, hay gắn với lừa đảo và rửa tiền',
+        'Trang cờ bạc / cá độ hoặc xem bóng đá lậu — bất hợp pháp ở VN, nhồi quảng cáo cá độ và dễ dính mã độc',
         `Tên miền ${host}`,
       );
     }
@@ -427,7 +427,7 @@ export function linkReasons(f: LinkFacts): RiskAssessment['reasons'] {
   if (gambling)
     add(
       'GAMBLING_SITE',
-      'Trang cờ bạc / cá độ online — bất hợp pháp ở VN, hay gắn với lừa đảo và rửa tiền',
+      'Trang cờ bạc / cá độ hoặc xem bóng đá lậu — bất hợp pháp ở VN, nhồi quảng cáo cá độ và dễ dính mã độc',
       `Tên miền ${gambling}`,
     );
 

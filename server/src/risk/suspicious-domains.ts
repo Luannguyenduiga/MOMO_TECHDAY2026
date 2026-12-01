@@ -354,7 +354,27 @@ const GAMBLING_WORDS = [
   'qh88',
   'shbet',
   '8xbet',
-  'xoilac66',
+];
+
+/**
+ * Trang xem bóng đá / phim lậu — bất hợp pháp, nhồi quảng cáo cá độ, hay dính mã độc.
+ * Tên đặc trưng → khớp chuỗi con (bắt cả biến thể có số: xoilac8k, xoilac66...).
+ */
+const PIRATE_STREAM_WORDS = [
+  'xoilac',
+  'xoivo',
+  'cakhia',
+  'caheo',
+  'socolive',
+  'rakhoi',
+  'banhkhuc',
+  'vaoroi',
+  'thapcam',
+  '90phut',
+  'mitom',
+  'vebotv',
+  'bilutv',
+  'turelu',
 ];
 
 /** Tên nhà cái ngắn / có số — khớp THEO PHẦN của tên miền (split bởi `.` `-`) để tránh báo nhầm. */
@@ -382,12 +402,12 @@ const GAMBLING_TOKENS = new Set([
   'mb66',
   'net88',
   'f168',
-  'xoilac',
 ]);
 
-/** Tên miền có dấu hiệu là trang cờ bạc / cá độ. */
+/** Tên miền là trang cờ bạc / cá độ, hoặc trang xem bóng đá / phim lậu nhồi quảng cáo cá độ. */
 export function gamblingSite(host: string): boolean {
   const label = host.toLowerCase().replace(/^www\./, '');
   if (GAMBLING_WORDS.some((w) => label.includes(w))) return true;
+  if (PIRATE_STREAM_WORDS.some((w) => label.includes(w))) return true;
   return label.split(/[.-]/).some((p) => GAMBLING_TOKENS.has(p));
 }

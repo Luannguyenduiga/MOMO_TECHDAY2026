@@ -49,6 +49,11 @@ describe('gamblingSite (trang cờ bạc / cá độ)', () => {
       'w88.com', // token theo phần
       'go88.vin', // token theo phần
       'link-m88.net', // token theo phần
+      'xoilac8k.live', // xem bóng đá lậu (biến thể có số)
+      'xoilac66.tv',
+      'www.cakhiatv.com',
+      'socolive.sx',
+      '90phut.tv',
     ])('%s → true', (host) => {
       expect(gamblingSite(host)).toBe(true);
     });
