@@ -5,8 +5,10 @@ import type { RiskLevel, RiskReason } from '../ai-client/ai-client.types';
 import {
   isSuspiciousDomain,
   brandInHost,
+  gamblingSite,
   impersonatedBrand,
   isOfficialDomain,
+  lookalikeBrand,
   registrableDomain,
   URL_SHORTENERS,
 } from './suspicious-domains';
@@ -34,6 +36,7 @@ export const RISK_WEIGHTS = {
   // Dùng cho /link-check (lần theo đường link)
   LINK_APK: 55,
   BRAND_IMPERSONATION: 45,
+  GAMBLING_SITE: 45,
   LINK_ASKS_SECRET: 35,
   LINK_IP_HOST: 30,
   LINK_PUNYCODE: 30,
@@ -201,12 +204,30 @@ export function assessTransfer(
     );
   }
 
-  if (input.sourceUrl && isSuspiciousDomain(input.sourceUrl)) {
-    add(
-      'SUSPICIOUS_LINK',
-      'Trang bạn mở có tên miền giống trang nhái',
-      `Tên miền ${hostOf(input.sourceUrl)}`,
-    );
+  if (input.sourceUrl) {
+    const host = hostOf(input.sourceUrl);
+    if (isSuspiciousDomain(input.sourceUrl)) {
+      add(
+        'SUSPICIOUS_LINK',
+        'Trang bạn mở có tên miền giống trang nhái',
+        `Tên miền ${host}`,
+      );
+    }
+    const look = lookalikeBrand(host);
+    if (look) {
+      add(
+        'BRAND_IMPERSONATION',
+        `Tên miền viết na ná để nhìn nhầm thành ${look}`,
+        `Tên miền ${host}`,
+      );
+    }
+    if (gamblingSite(host)) {
+      add(
+        'GAMBLING_SITE',
+        'Trang cờ bạc / cá độ online — bất hợp pháp ở VN, hay gắn với lừa đảo và rửa tiền',
+        `Tên miền ${host}`,
+      );
+    }
   }
 
   if (
@@ -384,8 +405,11 @@ export function linkReasons(f: LinkFacts): RiskAssessment['reasons'] {
     );
 
   const brand = f.title ? impersonatedBrand(f.title, last) : null;
-  // Đã nằm trong danh sách nhái (SUSPICIOUS_LINK) thì không tính thêm lần nữa
-  const hostBrandAt = lookalike ? undefined : hosts.find((h) => brandInHost(h));
+  // Đã nằm trong danh sách nhái (SUSPICIOUS_LINK) thì không tính thêm lần nữa.
+  // Tên miền mang tên thương hiệu, hoặc viết na ná để nhìn nhầm (rnicrosoft → microsoft).
+  const hostBrandAt = lookalike
+    ? undefined
+    : hosts.find((h) => brandInHost(h) || lookalikeBrand(h));
   if (brand)
     add(
       'BRAND_IMPERSONATION',
@@ -395,8 +419,16 @@ export function linkReasons(f: LinkFacts): RiskAssessment['reasons'] {
   else if (hostBrandAt)
     add(
       'BRAND_IMPERSONATION',
-      `Tên miền mang tên ${brandInHost(hostBrandAt)} nhưng không phải tên miền chính chủ`,
+      `Tên miền mang tên ${brandInHost(hostBrandAt) ?? lookalikeBrand(hostBrandAt)} nhưng không phải tên miền chính chủ`,
       `Tên miền ${hostBrandAt}`,
+    );
+
+  const gambling = hosts.find((h) => gamblingSite(h));
+  if (gambling)
+    add(
+      'GAMBLING_SITE',
+      'Trang cờ bạc / cá độ online — bất hợp pháp ở VN, hay gắn với lừa đảo và rửa tiền',
+      `Tên miền ${gambling}`,
     );
 
   if ((f.asksPassword || f.asksOtpOrCard) && !isOfficialDomain(last)) {

@@ -1247,6 +1247,24 @@ export function F5PreTransfer() {
               )}
             </Card>
           )}
+          {result.linkCheck && result.linkCheck.level !== 'low' && (
+            <Card tone="blush" className="flex flex-col gap-1.5 p-3">
+              <p className="text-[12px] font-bold text-danger">⚠️ Cảnh báo link!</p>
+              <p className="break-all text-[12px] text-muted">
+                {result.linkCheck.host ?? result.linkCheck.finalUrl}
+              </p>
+              {result.linkCheck.isApk && (
+                <p className="text-[12px] font-bold text-danger">Link tải file cài đặt ứng dụng (APK)</p>
+              )}
+              {!result.linkCheck.reachable && (
+                <p className="text-[12px] text-muted">Không mở được trang để kiểm tra nội dung.</p>
+              )}
+              {result.linkCheck.explanation && (
+                <p className="text-[13px] leading-[1.45] text-ink">{result.linkCheck.explanation}</p>
+              )}
+              <Reasons reasons={result.linkCheck.reasons?.filter((r) => r.evidence)} />
+            </Card>
+          )}
           {result.reasons?.length > 0 && (
             <p className="text-[16px] font-bold text-ink">Vì sao khác với thói quen của bạn?</p>
           )}

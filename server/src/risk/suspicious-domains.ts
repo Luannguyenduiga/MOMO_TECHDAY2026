@@ -181,6 +181,16 @@ export const OFFICIAL_BRANDS: {
       'evnnpc.vn',
     ],
   },
+  // Thương hiệu toàn cầu hay bị nhái tên miền (microsoft → rnicrosoft...)
+  { name: 'Microsoft', match: /\bmicrosoft\b/, domains: ['microsoft.com'] },
+  {
+    name: 'Google',
+    match: /\bgoogle\b/,
+    domains: ['google.com', 'google.com.vn'],
+  },
+  { name: 'Apple', match: /\bapple\b/, domains: ['apple.com'] },
+  { name: 'Facebook', match: /\bfacebook\b/, domains: ['facebook.com'] },
+  { name: 'PayPal', match: /\bpaypal\b/, domains: ['paypal.com'] },
 ];
 
 /** Thương hiệu được nhắc trong tiêu đề mà tên miền không phải của thương hiệu đó. */
@@ -228,6 +238,11 @@ const BRAND_HOST_KEYS: { key: string; brand: string }[] = [
   { key: 'bocongan', brand: 'Bộ Công an' },
   { key: 'vneid', brand: 'VNeID' },
   { key: 'evn', brand: 'EVN' },
+  { key: 'microsoft', brand: 'Microsoft' },
+  { key: 'google', brand: 'Google' },
+  { key: 'apple', brand: 'Apple' },
+  { key: 'facebook', brand: 'Facebook' },
+  { key: 'paypal', brand: 'PayPal' },
 ];
 
 /** Tên miền chứa tên thương hiệu nhưng không phải tên miền chính chủ của thương hiệu đó. */
@@ -238,6 +253,46 @@ export function brandInHost(host: string): string | null {
   for (const { key, brand } of BRAND_HOST_KEYS) {
     const found = key.length <= 4 ? parts.includes(key) : label.includes(key);
     if (!found) continue;
+    const official = OFFICIAL_BRANDS.find((b) => b.name === brand);
+    if (official && !official.domains.includes(domain)) return brand;
+  }
+  return null;
+}
+
+/**
+ * Chuẩn hoá các ký tự dễ nhìn nhầm về dạng gốc, CHỈ để so sánh (không hiển thị).
+ * "rn"→"m", "vv"→"w", số 0/1/3/4/5/7/8 → chữ tương ứng. Bắt tên miền nhái kiểu
+ * "rnicrosoft" (rn→m), "g00gle" (0→o), "paypa1" (1→l).
+ */
+function deglyph(s: string): string {
+  return s
+    .toLowerCase()
+    .replace(/rn/g, 'm')
+    .replace(/vv/g, 'w')
+    .replace(/0/g, 'o')
+    .replace(/1/g, 'l')
+    .replace(/3/g, 'e')
+    .replace(/4/g, 'a')
+    .replace(/5/g, 's')
+    .replace(/7/g, 't')
+    .replace(/8/g, 'b')
+    .replace(/\$/g, 's')
+    .replace(/!/g, 'i');
+}
+
+/**
+ * Tên miền "nhìn nhầm" thành một thương hiệu: sau khi chuẩn hoá ký tự dễ nhầm thì chứa tên thương
+ * hiệu, nhưng bản gốc không phải tên miền chính chủ. Chỉ xét brand tên dài (≥ 5 ký tự) để tránh
+ * báo nhầm (vcb, acb, evn...). Ví dụ: "rnicrosoft.com" → "microsoft" → giả mạo Microsoft.
+ */
+export function lookalikeBrand(host: string): string | null {
+  const label = host.toLowerCase().replace(/^www\./, '');
+  const norm = deglyph(label);
+  if (norm === label) return null; // không có ký tự nhìn nhầm nào bị thay → bỏ qua
+  const domain = registrableDomain(host);
+  for (const { key, brand } of BRAND_HOST_KEYS) {
+    if (key.length < 5) continue;
+    if (!norm.includes(key)) continue;
     const official = OFFICIAL_BRANDS.find((b) => b.name === brand);
     if (official && !official.domains.includes(domain)) return brand;
   }
@@ -256,4 +311,83 @@ function normalizeTitle(s: string): string {
     .replace(/[̀-ͯ]/g, '')
     .replace(/đ/gi, 'd')
     .toLowerCase();
+}
+
+/**
+ * Trang cờ bạc / cá độ online (bất hợp pháp ở VN, hay gắn với lừa đảo và rửa tiền).
+ * `GAMBLING_WORDS`: tên đủ đặc trưng → khớp chuỗi con.
+ */
+const GAMBLING_WORDS = [
+  'casino',
+  'taixiu',
+  'xocdia',
+  'nohu',
+  'gamebai',
+  'danhbai',
+  'keonhacai',
+  'nhacai',
+  'soicau',
+  'sunwin',
+  'rikvip',
+  'hitclub',
+  'typhu88',
+  'kubet',
+  'debet',
+  '789bet',
+  '789club',
+  '33win',
+  'f8bet',
+  'sodo',
+  'vwin',
+  'ae888',
+  'good88',
+  'sv388',
+  'sv368',
+  'jun88',
+  'new88',
+  'bong88',
+  'sin88',
+  'may88',
+  '78win',
+  'ric88',
+  '8day',
+  'qh88',
+  'shbet',
+  '8xbet',
+  'xoilac66',
+];
+
+/** Tên nhà cái ngắn / có số — khớp THEO PHẦN của tên miền (split bởi `.` `-`) để tránh báo nhầm. */
+const GAMBLING_TOKENS = new Set([
+  'w88',
+  'm88',
+  'fb88',
+  'go88',
+  'b52',
+  'ok9',
+  'j88',
+  'hi88',
+  'mu88',
+  'vn88',
+  'fun88',
+  'v9bet',
+  'win88',
+  'bet88',
+  '188bet',
+  'iwin',
+  'ee88',
+  'za88',
+  'mi88',
+  'nbet',
+  'mb66',
+  'net88',
+  'f168',
+  'xoilac',
+]);
+
+/** Tên miền có dấu hiệu là trang cờ bạc / cá độ. */
+export function gamblingSite(host: string): boolean {
+  const label = host.toLowerCase().replace(/^www\./, '');
+  if (GAMBLING_WORDS.some((w) => label.includes(w))) return true;
+  return label.split(/[.-]/).some((p) => GAMBLING_TOKENS.has(p));
 }

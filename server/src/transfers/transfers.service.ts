@@ -1,4 +1,4 @@
-import { Injectable } from '@nestjs/common';
+import { Injectable, Logger } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import type { Prisma, TransferCheck } from '@prisma/client';
 import {
@@ -14,7 +14,10 @@ import { fallbackExplanation } from '../ai-client/fallback';
 import { ActionTokenService } from '../auth/action-token.service';
 import { AppError } from '../common/app-error';
 import { formatVnd } from '../common/time';
+import { LinkCheckService } from '../link-check/link-check.service';
 import { PrismaService } from '../prisma/prisma.service';
+import type { RiskLevel } from '../ai-client/ai-client.types';
+import { unlockAfter } from '../risk/risk.rules';
 import { RiskService } from '../risk/risk.service';
 import { AiCategorizerService } from '../transactions/ai-categorizer.service';
 import { resolveCategory } from '../transactions/category';
@@ -25,6 +28,11 @@ export const CHECK_TTL_MS = 10 * 60_000;
 /** Nhắc lại sau khi chuyển khoản rủi ro cao; demo có thể đặt 60 qua biến môi trường. */
 const DEFAULT_FOLLOWUP_SECONDS = 15 * 60;
 
+const LEVEL_RANK: Record<RiskLevel, number> = { low: 0, medium: 1, high: 2 };
+/** Mức rủi ro nặng hơn giữa hai nguồn (chuyển khoản vs soi link). */
+const worstLevel = (a: RiskLevel, b: RiskLevel): RiskLevel =>
+  LEVEL_RANK[a] >= LEVEL_RANK[b] ? a : b;
+
 type CheckPayload = {
   recipient: Party;
   amount: number;
@@ -34,6 +42,7 @@ type CheckPayload = {
 
 @Injectable()
 export class TransfersService {
+  private readonly logger = new Logger(TransfersService.name);
   private readonly followupSeconds: number;
 
   constructor(
@@ -42,6 +51,7 @@ export class TransfersService {
     private readonly ai: AiClientService,
     private readonly tokens: ActionTokenService,
     private readonly categorizer: AiCategorizerService,
+    private readonly linkCheck: LinkCheckService,
     config: ConfigService,
   ) {
     const v = Number(config.get('FOLLOWUP_DELAY_SECONDS'));
@@ -76,7 +86,20 @@ export class TransfersService {
     }
     const assessment = await this.risk.assessTransfer(userId, payload);
 
-    // Rủi ro thấp thì không gọi AI: giao dịch bình thường không phải chờ, dùng câu soạn sẵn
+    // Người dùng tự dán link để kiểm tra → soi link đầy đủ (mở link, redirect, APK, AI đọc trang).
+    // Không có link thì không tự mở gì (mở link lừa có thể báo cho kẻ gian biết nạn nhân đã bấm).
+    const link = payload.sourceUrl
+      ? await this.inspectLink(userId, payload.sourceUrl)
+      : null;
+
+    // Mức rủi ro tổng = nặng hơn giữa chuyển khoản và link
+    const level = link
+      ? worstLevel(assessment.level, link.level)
+      : assessment.level;
+    const riskScore = Math.max(assessment.riskScore, link?.riskScore ?? 0);
+    const unlockAfterSeconds = unlockAfter(level);
+
+    // Rủi ro chuyển khoản thấp thì không gọi AI cho phần này; link có giải thích riêng
     const ai =
       assessment.level !== 'low'
         ? await this.ai.explainRisk(userId, {
@@ -86,35 +109,66 @@ export class TransfersService {
             transfer: payload,
           })
         : null;
+
+    // Link nặng hơn phần chuyển khoản thì ưu tiên giải thích của link
+    const linkWorse = link
+      ? LEVEL_RANK[link.level] > LEVEL_RANK[assessment.level]
+      : false;
     const explanation =
+      (linkWorse ? link?.explanation : null) ??
       ai?.explanation ??
       fallbackExplanation(assessment.level, assessment.reasons);
-    const scamMatch = ai?.scamMatch;
+    const scamMatch = (linkWorse ? link?.scamMatch : null) ?? ai?.scamMatch;
+    const aiUsed = ai !== null || (link?.aiUsed ?? false);
 
     const check = await this.prisma.transferCheck.create({
       data: {
         userId,
         payload,
-        riskScore: assessment.riskScore,
-        level: assessment.level,
+        riskScore,
+        level,
         reasons: assessment.reasons,
         explanation,
         scamMatch,
-        aiUsed: ai !== null,
+        aiUsed,
         expiresAt: new Date(Date.now() + CHECK_TTL_MS),
       },
     });
 
     return {
       checkId: check.id,
-      riskScore: assessment.riskScore,
-      level: assessment.level,
+      riskScore,
+      level,
       reasons: assessment.reasons,
       explanation,
       ...(scamMatch ? { scamMatch } : {}),
-      unlockAfterSeconds: assessment.unlockAfterSeconds,
-      aiUsed: ai !== null,
+      ...(link ? { linkCheck: link } : {}),
+      unlockAfterSeconds,
+      aiUsed,
     };
+  }
+
+  /** Soi link người dùng dán kèm; lỗi thì bỏ qua để không chặn luồng chuyển tiền. */
+  private async inspectLink(userId: string, url: string) {
+    try {
+      const r = await this.linkCheck.check(userId, url);
+      return {
+        level: r.level,
+        riskScore: r.riskScore,
+        host: r.host,
+        finalUrl: r.finalUrl,
+        isApk: r.isApk,
+        reachable: r.reachable,
+        summary: r.summary,
+        explanation: r.explanation,
+        reasons: r.reasons,
+        aiUsed: r.aiUsed,
+        ...(r.scamMatch ? { scamMatch: r.scamMatch } : {}),
+      };
+    } catch (err) {
+      this.logger.warn(`Soi link lỗi, bỏ qua: ${String(err)}`);
+      return null;
+    }
   }
 
   async act(userId: string, dto: TransferActionDto) {
