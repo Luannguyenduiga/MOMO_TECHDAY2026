@@ -11,7 +11,6 @@ import bell from '../assets/figma/bell.svg';
 import cardUnion from '../assets/figma/card-union.svg';
 import plusIcon from '../assets/figma/plus.svg';
 import { quickActions } from '../components/quickActions.js';
-import amazon from '../assets/figma/amazon.svg';
 import EmptyKoala from '../components/EmptyKoala.jsx';
 
 // `icon` is the 43px circle; `glyph` is the white-ish symbol drawn centred on top of it.
@@ -313,7 +312,6 @@ export default function Home() {
                 key={tx.id}
                 className="mt-3 flex items-center gap-3 rounded-[10px] bg-blush p-[15px]"
               >
-                <img src={amazon} alt="" className="size-7" />
                 <div className="flex-1">
                   <p className="text-[16px] font-semibold text-[#454545]">
                     {tx.counterparty?.name ?? tx.note ?? 'Giao dịch'}

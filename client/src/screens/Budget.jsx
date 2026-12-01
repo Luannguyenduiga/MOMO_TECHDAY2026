@@ -149,9 +149,7 @@ export function F3Budget() {
         ))}
       </div>
 
-      <p className="text-[10px] text-muted">
-        Phần trăm so với tháng trước. Ngân sách hiện đặt cho cả tháng, chưa chia theo nhóm.
-      </p>
+      <p className="text-[10px] text-muted">Phần trăm so với tháng trước.</p>
       </div>
 
       {isDesktop && (
