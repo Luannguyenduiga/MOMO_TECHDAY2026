@@ -2,11 +2,11 @@
 
 Bài dự thi **MoMo TechDay 2026**.
 
-Khoan Đã là một ví điện tử giả lập. Mỗi lần người dùng chuyển tiền, hệ thống chấm rủi ro: kiểm tra tài khoản nhận đã từng bị báo cáo chưa, nội dung có dấu hiệu hối thúc không, số tiền có bất thường không… Nếu rủi ro cao, app **dừng lại một nhịp**, dùng AI giải thích bằng tiếng Việt vì sao đáng ngờ và đưa ra thủ đoạn lừa đảo giống nhất trong kho dữ liệu chính thống. Ngoài ra còn có kiểm tra nhanh ảnh, mã QR, đường link; két an toàn; ngân sách tháng; và trợ lý hỏi đáp chi tiêu.
+**Khoan Đã** là một ví điện tử giả lập. Mỗi lần người dùng chuyển tiền, hệ thống chấm rủi ro: kiểm tra tài khoản nhận đã từng bị báo cáo chưa, nội dung có dấu hiệu hối thúc không, số tiền có bất thường không… Nếu rủi ro cao, app **dừng lại một nhịp**, dùng AI giải thích bằng tiếng Việt vì sao đáng ngờ và đưa ra thủ đoạn lừa đảo giống nhất trong kho dữ liệu chính thống. Ngoài ra còn có kiểm tra nhanh ảnh, mã QR, đường link; két an toàn; ngân sách tháng; và trợ lý hỏi đáp chi tiêu.
 
 | Thành phần          | Link                                   |
 | --------------------- | -------------------------------------- |
-| Web app (Netlify)     | ⚠️ *điền link Netlify*           |
+| Web app (Netlify)     | https://khoanda.netlify.app/           |
 | Backend API + Swagger | https://khoanda-api.onrender.com/docs  |
 | AI service            | https://khoanda-ai.onrender.com/health |
 
@@ -145,7 +145,7 @@ Backend + AI service + PostgreSQL chạy trên Render ([render.yaml](render.yaml
 
 | Tài sản                                                                                | Nguồn                                                                                                                                                                                                                                      | Dùng ở đâu                           |
 | ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Icon, avatar, minh hoạ trang landing (`client/src/assets/figma/`)                     | ⚠️ *điền nguồn: tự vẽ trên Figma / tên UI kit Figma Community + giấy phép*                                                                                                                                                     | Giao diện                               |
+| Icon, avatar, minh hoạ trang landing (`client/src/assets/figma/`)                     | Nhóm tự thiết kế trên Figma                                                                                                                                                                                                     | Giao diện                               |
 | Logo ngân hàng, logo MoMo                                                              | CDN công khai của VietQR (`cdn.vietqr.io`)                                                                                                                                                                                              | Màn hình chọn ngân hàng, nạp ví   |
 | Font **Be Vietnam Pro**                                                            | Google Fonts (SIL Open Font License 1.1)                                                                                                                                                                                                    | Toàn bộ giao diện                     |
 | Kho 100 thủ đoạn lừa đảo ([ai-service/data/scams.json](ai-service/data/scams.json)) | Tổng hợp từ cảnh báo công khai của **Bộ Công an** (59), **Cục An toàn thông tin** (23), **Ngân hàng Nhà nước Việt Nam** (16), **Ủy ban Chứng khoán Nhà nước** (2); mỗi mục ghi rõ nguồn | RAG: giải thích rủi ro, trợ lý chat |
@@ -196,8 +196,6 @@ Danh sách đầy đủ, kèm phiên bản, nằm trong [client/package.json](cl
 | **Tesseract.js**                                          | OCR chữ tiếng Việt trong ảnh, chạy ngay trên máy người dùng                                                                                                |
 
 ### Kết quả đánh giá mô hình
-
-Đo lại ngày 30/11/2026.
 
 **a) Phân loại giao dịch (`/v1/classify`)**
 
