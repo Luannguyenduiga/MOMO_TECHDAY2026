@@ -4,6 +4,110 @@ Bài dự thi **MoMo TechDay 2026**.
 
 **Khoan Đã** là một ví điện tử giả lập. Mỗi lần người dùng chuyển tiền, hệ thống chấm rủi ro: kiểm tra tài khoản nhận đã từng bị báo cáo chưa, nội dung có dấu hiệu hối thúc không, số tiền có bất thường không… Nếu rủi ro cao, app **dừng lại một nhịp**, dùng AI giải thích bằng tiếng Việt vì sao đáng ngờ và đưa ra thủ đoạn lừa đảo giống nhất trong kho dữ liệu chính thống. Ngoài ra còn có kiểm tra nhanh ảnh, mã QR, đường link; két an toàn; ngân sách tháng; và trợ lý hỏi đáp chi tiêu.
 
+---
+
+## 1. Cách chạy sản phẩm
+
+### Cách cài đặt
+
+**Yêu cầu:**
+
+- Node.js 20+, `pnpm` (cho server), `npm` (cho client)
+- Python 3.11
+- Docker (để chạy PostgreSQL)
+- Một Gemini API key, lấy miễn phí ở [aistudio.google.com](https://aistudio.google.com)
+- *(Không bắt buộc)* [Ollama](https://ollama.com), nếu muốn chạy model fine-tune trên máy
+
+**Bước 1. Tạo file cấu hình**
+
+```bash
+cp .env.example .env              # dùng cho docker compose
+cp .env.example server/.env       # dùng cho backend chạy ngoài Docker
+cp .env.example ai-service/.env   # dùng cho AI service
+```
+
+Các biến tối thiểu cần điền:
+
+| Biến                                                                       | Ý nghĩa                                                              |
+| --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
+| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL` | Cơ sở dữ liệu                                                      |
+| `JWT_SECRET`                                                              | Chuỗi ngẫu nhiên để ký token                                     |
+| `AI_INTERNAL_KEY`                                                         | Chuỗi ngẫu nhiên, **giống nhau** ở server và ai-service    |
+| `AI_SERVICE_URL`                                                          | Mặc định `http://localhost:8000`                                  |
+| `AI_API_KEY`                                                              | Gemini API key (`AI_API_KEY1` là key dự phòng, không bắt buộc) |
+
+Các biến còn lại đều có chú thích trong [.env.example](.env.example).
+
+**Bước 2. Cài thư viện** *(nếu chạy nhanh bằng Docker thì chỉ cần cài cho client)*
+
+```bash
+# AI service
+cd ai-service
+python -m venv .venv
+.venv\Scripts\activate                # macOS/Linux: source .venv/bin/activate
+pip install -r requirements.txt
+# data/scams_index.npz đã có sẵn; chỉ chạy lại khi sửa scams.json hoặc đổi model embedding:
+# python scripts/build_index.py
+
+# Backend
+cd server
+pnpm install
+
+# Frontend
+cd client
+npm install
+```
+
+**Bước 3. Khởi tạo database** *(Docker đã tự làm bước này khi chạy với `RUN_SEED=1`)*
+
+```bash
+docker compose up -d postgres
+cd server
+npx prisma migrate dev
+pnpm run seed                         # tạo tài khoản demo minh@khoanda.vn / demo1234
+```
+
+**(Không bắt buộc) Model fine-tune trên máy:** tải file GGUF (2,3 GB, không có trong repo) về `ai-service/models/`, rồi chạy:
+
+```bash
+cd ai-service/models
+ollama create khoanda-classify -f Modelfile
+```
+
+Sau đó đặt `FALLBACK_AI_BASE_URL=http://localhost:11434/v1` và `FALLBACK_AI_MODEL=khoanda-classify` trong `ai-service/.env`.
+
+### Cách khởi chạy
+
+**Cách 1. Chạy nhanh bằng Docker**
+
+```bash
+RUN_SEED=1 docker compose up -d --build   # chỉ lần đầu; các lần sau: docker compose up -d
+cd client && npm install && npm run dev   # http://localhost:5173
+```
+
+Lệnh trên dựng cả PostgreSQL, ai-service và backend (cổng 3001, đã migrate và nạp dữ liệu mẫu).
+
+**Cách 2. Chạy từng phần (để phát triển)**, mỗi phần một cửa sổ terminal, sau khi đã cài đặt ở trên:
+
+```bash
+docker compose up -d postgres                                  # Database
+cd ai-service && uvicorn app.main:app --reload --port 8000     # AI service – http://localhost:8000/docs (nhớ kích hoạt .venv)
+cd server && pnpm run start:dev                                # Backend    – http://localhost:3001/docs
+cd client && npm run dev                                       # Frontend   – http://localhost:5173
+```
+
+Nếu cổng 8000 bị chương trình khác chiếm, chạy ai-service ở cổng khác rồi sửa `AI_SERVICE_URL` trong `server/.env`.
+
+**Chạy test:**
+
+```bash
+cd server && pnpm test                 # unit test backend
+cd server && pnpm run test:e2e         # e2e, cần DB riêng (xem server/README.md)
+cd ai-service && pytest                # test AI service (không gọi model thật)
+```
+
+### Link sản phẩm trực tuyến
+
 | Thành phần          | Link                                   |
 | --------------------- | -------------------------------------- |
 | Web app (Netlify)     | https://khoanda.netlify.app/           |
@@ -12,11 +116,27 @@ Bài dự thi **MoMo TechDay 2026**.
 
 **Tài khoản demo:** `minh@khoanda.vn` / `demo1234`. Tài khoản đã có sẵn 3 tháng giao dịch và các kịch bản lừa đảo mẫu.
 
+**Tài khoản thử thêm:**
+
+| Tài khoản | Email                 | Mật khẩu   |
+| ----------- | --------------------- | ------------ |
+| Thử 1      | `test@gmail.com`    | `Test@123` |
+| Thử 2      | `test123@gmail.com` | `Test123@` |
+
 > Backend và AI service chạy trên gói free của Render: nếu lâu không có người dùng, service sẽ ngủ và lần mở đầu tiên mất 30–60 giây. Trong lúc AI chưa sẵn sàng, app vẫn chạy và dùng nội dung dự phòng.
 
----
+Deploy: backend + AI service + PostgreSQL chạy trên Render ([render.yaml](render.yaml)), frontend chạy trên Netlify ([netlify.toml](netlify.toml)). Hướng dẫn từng bước: [docs/DEPLOY.md](docs/DEPLOY.md).
 
-## 1. Kiến trúc
+## 2. Công nghệ sử dụng
+
+- **Frontend:** React 19, Vite 8, React Router 6, Tailwind CSS 3, PWA (`vite-plugin-pwa`), Tesseract.js (OCR tiếng Việt chạy trong trình duyệt), jsQR, WebAuthn (Face ID / vân tay)
+- **Backend:** NestJS 11 (TypeScript), JWT, WebAuthn, Web Push, Swagger; AI service viết bằng Python 3.11 + FastAPI, Pydantic, Uvicorn, NumPy (tìm kiếm vector)
+- **Database:** PostgreSQL 16, Prisma 6 (ORM, migration)
+- **AI Model/API:** Google Gemini API: Gemini Flash Lite (đọc chữ và ảnh, giải thích rủi ro, trợ lý chat, phân loại) và `gemini-embedding-001` (embedding cho RAG); `khoanda-classify` = Qwen3-4B-Instruct-2507 + LoRA tự fine-tune (phân loại giao dịch, chạy bằng Ollama)
+- **Hạ tầng:** Docker, Docker Compose, Caddy, Render, Netlify
+- **Thanh toán (nạp ví):** mã VietQR; webhook SePay (tuỳ chọn, mặc định là giả lập)
+
+**Kiến trúc:**
 
 ```
 client (React PWA)  ──HTTPS──►  server (NestJS)  ──X-Internal-Key──►  ai-service (FastAPI)
@@ -37,123 +157,9 @@ client (React PWA)  ──HTTPS──►  server (NestJS)  ──X-Internal-Key�
 | [ai-service/](ai-service/) | AI service FastAPI                         | [ai-service/README.md](ai-service/README.md) |
 | [docs/](docs/)             | Hướng dẫn deploy, kế hoạch, báo cáo | [docs/DEPLOY.md](docs/DEPLOY.md)             |
 
-## 2. Cách chạy
+## 3. Tài sản có sẵn & công cụ sử dụng
 
-### Yêu cầu
-
-- Node.js 20+, `pnpm` (cho server), `npm` (cho client)
-- Python 3.11
-- Docker (để chạy PostgreSQL)
-- Một Gemini API key, lấy miễn phí ở [aistudio.google.com](https://aistudio.google.com)
-- *(Không bắt buộc)* [Ollama](https://ollama.com), nếu muốn chạy model fine-tune trên máy
-
-### Bước 1. Cấu hình
-
-```bash
-cp .env.example .env              # dùng cho docker compose
-cp .env.example server/.env       # dùng cho backend chạy ngoài Docker
-cp .env.example ai-service/.env   # dùng cho AI service
-```
-
-Các biến tối thiểu cần điền:
-
-| Biến                                                                       | Ý nghĩa                                                              |
-| --------------------------------------------------------------------------- | ---------------------------------------------------------------------- |
-| `POSTGRES_USER`, `POSTGRES_PASSWORD`, `POSTGRES_DB`, `DATABASE_URL` | Cơ sở dữ liệu                                                      |
-| `JWT_SECRET`                                                              | Chuỗi ngẫu nhiên để ký token                                     |
-| `AI_INTERNAL_KEY`                                                         | Chuỗi ngẫu nhiên, **giống nhau** ở server và ai-service    |
-| `AI_SERVICE_URL`                                                          | Mặc định `http://localhost:8000`                                  |
-| `AI_API_KEY`                                                              | Gemini API key (`AI_API_KEY1` là key dự phòng, không bắt buộc) |
-
-Các biến còn lại đều có chú thích trong [.env.example](.env.example).
-
-### Bước 2a. Chạy nhanh bằng Docker
-
-```bash
-RUN_SEED=1 docker compose up -d --build   # chỉ lần đầu; các lần sau: docker compose up -d
-cd client && npm install && npm run dev   # http://localhost:5173
-```
-
-Lệnh trên dựng cả PostgreSQL, ai-service và backend (cổng 3001, đã migrate và nạp dữ liệu mẫu).
-
-### Bước 2b. Chạy từng phần (để phát triển)
-
-```bash
-# 1. Database
-docker compose up -d postgres
-
-# 2. AI service – http://localhost:8000/docs
-cd ai-service
-python -m venv .venv
-.venv\Scripts\activate                # macOS/Linux: source .venv/bin/activate
-pip install -r requirements.txt
-# data/scams_index.npz đã có sẵn; chỉ chạy lại khi sửa scams.json hoặc đổi model embedding:
-# python scripts/build_index.py
-uvicorn app.main:app --reload --port 8000
-
-# 3. Backend – http://localhost:3001/docs
-cd server
-pnpm install
-npx prisma migrate dev
-pnpm run seed                         # tạo tài khoản demo minh@khoanda.vn / demo1234
-pnpm run start:dev
-
-# 4. Frontend – http://localhost:5173
-cd client
-npm install
-npm run dev
-```
-
-Nếu cổng 8000 bị chương trình khác chiếm, chạy ai-service ở cổng khác rồi sửa `AI_SERVICE_URL` trong `server/.env`.
-
-### *(Không bắt buộc)* Model fine-tune trên máy
-
-Cần tải file GGUF (2,3 GB, không có trong repo) về `ai-service/models/`, rồi chạy:
-
-```bash
-cd ai-service/models
-ollama create khoanda-classify -f Modelfile
-```
-
-Sau đó đặt `FALLBACK_AI_BASE_URL=http://localhost:11434/v1` và `FALLBACK_AI_MODEL=khoanda-classify` trong `ai-service/.env`.
-
-### Chạy test
-
-```bash
-cd server && pnpm test                 # unit test backend
-cd server && pnpm run test:e2e         # e2e, cần DB riêng (xem server/README.md)
-cd ai-service && pytest                # test AI service (không gọi model thật)
-```
-
-### Deploy
-
-Backend + AI service + PostgreSQL chạy trên Render ([render.yaml](render.yaml)), frontend chạy trên Netlify ([netlify.toml](netlify.toml)). Hướng dẫn từng bước: [docs/DEPLOY.md](docs/DEPLOY.md).
-
-## 3. Công nghệ sử dụng
-
-| Phần                  | Công nghệ                                                                                                                                                                              |
-| ---------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Frontend               | React 19, Vite 8, React Router 6, Tailwind CSS 3, PWA (`vite-plugin-pwa`)                                                                                                              |
-| Backend                | NestJS 11 (TypeScript), Prisma 6, PostgreSQL 16, JWT, WebAuthn (Face ID / vân tay), Web Push, Swagger                                                                                   |
-| AI service             | Python 3.11, FastAPI, Pydantic, Uvicorn, `openai` SDK (gọi Gemini qua API tương thích OpenAI), NumPy (tìm kiếm vector)                                                           |
-| Mô hình AI           | Gemini Flash Lite (đọc chữ và ảnh), `gemini-embedding-001` (embedding cho RAG), `khoanda-classify` = Qwen3-4B-Instruct-2507 + LoRA (phân loại giao dịch, chạy bằng Ollama) |
-| OCR                    | Tesseract.js (chạy ngay trong trình duyệt, ngôn ngữ `vie`)                                                                                                                        |
-| Hạ tầng              | Docker, Docker Compose, Caddy, Render, Netlify                                                                                                                                           |
-| Thanh toán (nạp ví) | Mã VietQR; webhook SePay (tuỳ chọn, mặc định là giả lập)                                                                                                                        |
-
-## 4. Tài sản có sẵn (assets & dữ liệu)
-
-| Tài sản                                                                                | Nguồn                                                                                                                                                                                                                                      | Dùng ở đâu                           |
-| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
-| Icon, avatar, minh hoạ trang landing (`client/src/assets/figma/`)                     | Nhóm tự thiết kế trên Figma                                                                                                                                                                                                     | Giao diện                               |
-| Logo ngân hàng, logo MoMo                                                              | CDN công khai của VietQR (`cdn.vietqr.io`)                                                                                                                                                                                              | Màn hình chọn ngân hàng, nạp ví   |
-| Font **Be Vietnam Pro**                                                            | Google Fonts (SIL Open Font License 1.1)                                                                                                                                                                                                    | Toàn bộ giao diện                     |
-| Kho 100 thủ đoạn lừa đảo ([ai-service/data/scams.json](ai-service/data/scams.json)) | Tổng hợp từ cảnh báo công khai của **Bộ Công an** (59), **Cục An toàn thông tin** (23), **Ngân hàng Nhà nước Việt Nam** (16), **Ủy ban Chứng khoán Nhà nước** (2); mỗi mục ghi rõ nguồn | RAG: giải thích rủi ro, trợ lý chat |
-| Dữ liệu train/eval cho fine-tune (`ai-service/data/finetune/`)                       | Tự sinh bằng script `scripts/build_classify_data.py`, <br />**không dùng giao dịch thật**                                                                                                                                     | Fine-tune `khoanda-classify`           |
-| Dữ liệu demo (người dùng, giao dịch 3 tháng, kịch bản lừa)                     | Tự tạo, giả lập ([server/src/prisma/](server/src/prisma/))                                                                                                                                                                               | Seed database                            |
-| Model nền Qwen3-4B-Instruct-2507                                                        | Alibaba Qwen, giấy phép Apache 2.0 (bản 4-bit của Unsloth trên Hugging Face)                                                                                                                                                           | Fine-tune                                |
-
-## 5. Thư viện mã nguồn mở
+### Thư viện mã nguồn mở
 
 Danh sách đầy đủ, kèm phiên bản, nằm trong [client/package.json](client/package.json), [server/package.json](server/package.json) và [ai-service/requirements.txt](ai-service/requirements.txt).
 
@@ -184,9 +190,19 @@ Danh sách đầy đủ, kèm phiên bản, nằm trong [client/package.json](cl
 | Ollama                                                                                              | MIT                             | Chạy model fine-tune trên máy                   |
 | PostgreSQL, Caddy                                                                                   | PostgreSQL License / Apache 2.0 | Database, reverse proxy                            |
 
-## 6. Công cụ AI đã dùng
+### API
 
-### Trong sản phẩm
+| API                                                | Dùng để                                                                                 |
+| -------------------------------------------------- | ------------------------------------------------------------------------------------------ |
+| Google Gemini API (`gemini-3.5-flash-lite`)      | Đọc ảnh, giải thích rủi ro, tổng kết tháng, trợ lý chat, phân loại giao dịch |
+| Gemini Embedding API (`gemini-embedding-001`)    | Embedding cho kho thủ đoạn lừa đảo (RAG)                                             |
+| VietQR (`cdn.vietqr.io`)                         | Logo ngân hàng, logo MoMo; chuẩn mã VietQR để nạp ví                               |
+| SePay webhook                                      | Nhận thông báo nạp tiền (tuỳ chọn, mặc định là giả lập)                       |
+| Web Push, WebAuthn (API chuẩn của trình duyệt) | Thông báo đẩy; xác thực bằng Face ID / vân tay                                     |
+
+### Công cụ AI
+
+**Trong sản phẩm:**
 
 | Công cụ                                                       | Vai trò                                                                                                                                                             |
 | --------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -195,7 +211,17 @@ Danh sách đầy đủ, kèm phiên bản, nằm trong [client/package.json](cl
 | **`khoanda-classify`** (Qwen3-4B + LoRA, tự fine-tune) | Phân loại giao dịch vào 9 nhóm, làm tầng dự phòng khi Gemini lỗi. Độ chính xác **94,2%**, so với 81,1% của model gốc và 95,3% của Gemini.  |
 | **Tesseract.js**                                          | OCR chữ tiếng Việt trong ảnh, chạy ngay trên máy người dùng                                                                                                |
 
-### Kết quả đánh giá mô hình
+**Trong quá trình phát triển:**
+
+| Công cụ                                                 | Dùng để                                                          |
+| --------------------------------------------------------- | ------------------------------------------------------------------- |
+| **Claude Code** (Anthropic)                         | Hỗ trợ viết code, viết test, review, debug và viết tài liệu |
+| **Google Colab** (GPU Tesla T4) + **Unsloth** | Fine-tune LoRA cho model phân loại                                |
+| **Kiro** và **Amazon Q Developer** (AWS)     | Kiểm thử: chạy thử các luồng, tìm lỗi, đề xuất test case |
+
+Mọi code do AI hỗ trợ viết đều được thành viên nhóm đọc lại và review, chạy test và tự commit.
+
+**Kết quả đánh giá mô hình:**
 
 **a) Phân loại giao dịch (`/v1/classify`)**
 
@@ -226,20 +252,29 @@ Cách đo: tiêu chí 1 và 2 chấm tự động theo đáp án ([scripts/eval_
 
 **Retrieval: so sánh hai cách tìm**
 
-| Chỉ số                                | Embedding (`gemini-embedding-001`, đang dùng) | Từ khoá (dự phòng khi embedding lỗi) |
-| --------------------------------------- | ------------------------------------------------- | ----------------------------------------- |
-| Hit@1                                   | 100%                                              | 100%                                      |
-| Recall@3                                | 95,0%                                             | 93,8%                                     |
-| Điểm của kết quả đúng            | thấp nhất 0,751 · trung vị 0,835              | trung vị 1,00                            |
-| Điểm cao nhất ở câu bình thường | 0,697                                             | 0,58                                      |
-| Ngưỡng gắn thủ đoạn               | **0,72**                                    | 0,55                                      |
+| Chỉ số                                | Embedding (`gemini-embedding-001`) | Từ khoá (dự phòng khi embedding lỗi) |
+| --------------------------------------- | ------------------------------------ | ----------------------------------------- |
+| Hit@1                                   | 100%                                 | 100%                                      |
+| Recall@3                                | 95,0%                                | 93,8%                                     |
+| Điểm của kết quả đúng            | thấp nhất 0,751 · trung vị 0,835 | trung vị 1,00                            |
+| Điểm cao nhất ở câu bình thường | 0,697                                | 0,58                                      |
+| Ngưỡng gắn thủ đoạn               | **0,72**                       | 0,55                                      |
 
-### Công cụ AI hổ trợ trong quá trình phát triển
+### Dataset
 
-| Công cụ                                                 | Dùng để                                                          |
-| --------------------------------------------------------- | ------------------------------------------------------------------- |
-| **Claude Code** (Anthropic)                         | Hỗ trợ viết code, viết test, review, debug và viết tài liệu |
-| **Google Colab** (GPU Tesla T4) + **Unsloth** | Fine-tune LoRA cho model phân loại                                |
-| **Kiro** và **Amazon Q Developer** (AWS)     | Kiểm thử: chạy thử các luồng, tìm lỗi, đề xuất test case |
+| Dataset                                                                                  | Nguồn                                                                                                                                                                                                                                      | Dùng ở đâu                           |
+| ---------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Kho 100 thủ đoạn lừa đảo ([ai-service/data/scams.json](ai-service/data/scams.json)) | Tổng hợp từ cảnh báo công khai của **Bộ Công an** (59), **Cục An toàn thông tin** (23), **Ngân hàng Nhà nước Việt Nam** (16), **Ủy ban Chứng khoán Nhà nước** (2); mỗi mục ghi rõ nguồn | RAG: giải thích rủi ro, trợ lý chat |
+| Dữ liệu train/eval cho fine-tune <br />(`ai-service/data/finetune/`)                 | Tự sinh bằng script`scripts/build_classify_data.py`, **không dùng giao dịch thật**                                                                                                                                            | Fine-tune `khoanda-classify`           |
+| Bộ đánh giá RAG ([ai-service/data/rag_eval/](ai-service/data/rag_eval/))              | Tự xây: 43 tình huống lừa đảo thuộc 12 nhóm + 12 câu giao dịch bình thường                                                                                                                                                    | Đánh giá RAG                          |
+| Dữ liệu demo (người dùng, giao dịch 3 tháng, kịch bản lừa)                     | Tự tạo, giả lập ([server/src/prisma/](server/src/prisma/))                                                                                                                                                                               | Seed database                            |
 
-Mọi code do AI hỗ trợ viết đều được thành viên nhóm đọc lại và review, chạy test và tự commit.
+### Tài nguyên khác
+
+| Tài nguyên                                                               | Nguồn                                                                                  | Dùng ở đâu                         |
+| -------------------------------------------------------------------------- | --------------------------------------------------------------------------------------- | -------------------------------------- |
+| Icon, avatar, minh hoạ trang landing <br />(`client/src/assets/figma/`) | Nhóm tự thiết kế trên Figma                                                        | Giao diện                             |
+| Logo ngân hàng, logo MoMo                                                | CDN công khai của VietQR (`cdn.vietqr.io`)                                          | Màn hình chọn ngân hàng, nạp ví |
+| Font **Be Vietnam Pro**                                              | Google Fonts (SIL Open Font License 1.1)                                                | Toàn bộ giao diện                   |
+| Model nền Qwen3-4B-Instruct-2507                                          | Alibaba Qwen, giấy phép Apache 2.0 <br />(bản 4-bit của Unsloth trên Hugging Face) | Fine-tune `khoanda-classify`         |
+| Google Colab (GPU Tesla T4)                                                | Google                                                                                  | Môi trường fine-tune                |
