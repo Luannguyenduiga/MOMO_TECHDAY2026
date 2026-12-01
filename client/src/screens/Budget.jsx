@@ -1,7 +1,11 @@
 import { useEffect, useState } from 'react';
+import { useLocation } from 'react-router-dom';
 import FeatureScreen from '../components/FeatureScreen.jsx';
 import { getBudget, setBudget } from '../api.js';
 import EmptyKoala from '../components/EmptyKoala.jsx';
+import useIsDesktop from '../components/useIsDesktop.js';
+import { SummaryPanel } from './Features.jsx';
+import spark from '../assets/figma/spark.svg';
 
 const vnd = new Intl.NumberFormat('vi-VN');
 const money = (n) => `${vnd.format(n ?? 0)} đ`;
@@ -34,6 +38,15 @@ export function F3Budget() {
   useEffect(() => {
     load();
   }, []);
+
+  // Link "Tổng kết" trên trang chủ (desktop) trỏ tới /f/3#tong-ket: cuộn xuống khối tổng kết.
+  const isDesktop = useIsDesktop();
+  const location = useLocation();
+  useEffect(() => {
+    if (isDesktop && location.hash === '#tong-ket') {
+      document.getElementById('tong-ket')?.scrollIntoView({ behavior: 'smooth', block: 'start' });
+    }
+  }, [isDesktop, location.hash]);
 
   function openEditor() {
     setDraft(data?.monthlyBudget > 0 ? String(data.monthlyBudget) : '');
@@ -140,6 +153,20 @@ export function F3Budget() {
         Phần trăm so với tháng trước. Ngân sách hiện đặt cho cả tháng, chưa chia theo nhóm.
       </p>
       </div>
+
+      {isDesktop && (
+        <section id="tong-ket" className="flex flex-col gap-3.5 scroll-mt-6 md:col-span-2">
+          {/* Thanh hero giống trang Tổng kết (F2) trên desktop */}
+          <div className="-mx-10 flex items-center justify-between bg-lav px-10 py-10">
+            <div>
+              <h2 className="text-[40px] font-bold leading-[1.2] tracking-[-0.6px] text-ink">Tổng kết của bạn</h2>
+              <p className="mt-2 text-[16px] leading-[1.5] text-brand">Hiểu tiền của mình qua từng tuần và tháng.</p>
+            </div>
+            <img src={spark} alt="" className="size-[32px]" />
+          </div>
+          <SummaryPanel />
+        </section>
+      )}
     </FeatureScreen>
   );
 }

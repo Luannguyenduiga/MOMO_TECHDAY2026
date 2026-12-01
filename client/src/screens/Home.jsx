@@ -95,6 +95,8 @@ export default function Home() {
 
   // Nút thông báo và avatar: trên desktop nằm ở thanh trên cùng, trên điện thoại nằm trong phần chào
   const isDesktop = useIsDesktop();
+  // Desktop: link tổng kết nhảy xuống khối tổng kết dưới phần ngân sách (/f/3). Mobile giữ /f/2.
+  const summaryHref = isDesktop ? '/f/3#tong-ket' : '/f/2';
   const bellButton = (
     <button
       type="button"
@@ -259,11 +261,11 @@ export default function Home() {
             <h2 className="text-[21px] font-semibold tracking-[-0.42px] text-[rgba(51,51,51,0.94)]">
               Tổng kết tuần này
             </h2>
-            <Link to="/f/2" className="text-[11px] font-semibold text-mauve">
+            <Link to={summaryHref} className="text-[11px] font-semibold text-mauve">
               Xem tất cả
             </Link>
           </div>
-          <Link to="/f/2" className="mt-3 flex flex-col gap-1 rounded-2xl bg-lav p-4">
+          <Link to={summaryHref} className="mt-3 flex flex-col gap-1 rounded-2xl bg-lav p-4">
             {week ? (
               <>
                 <p className="text-[14px] font-semibold text-ink">

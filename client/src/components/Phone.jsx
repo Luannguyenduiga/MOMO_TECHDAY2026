@@ -1,29 +1,16 @@
-import useIsDesktop from './useIsDesktop.js';
-
-// Phone-sized screen frame (390 x 844 in Figma). Full width on small screens.
+// Khung màn hình kiểu điện thoại, không còn khung/bo góc/bóng: chiếm toàn bộ chiều ngang,
+// giữ bố cục mobile bên trong.
 export default function Phone({ children }) {
   return (
-    <div className="flex min-h-screen items-start justify-center bg-neutral-200 sm:py-8">
-      <div className="relative flex h-dvh w-full max-w-[390px] flex-col overflow-hidden bg-white font-app sm:h-[844px] sm:rounded-phone sm:shadow-xl">
+    <div className="flex min-h-screen w-full items-start justify-center bg-white">
+      <div className="relative flex h-dvh w-full flex-col overflow-hidden bg-white font-app">
         {children}
       </div>
     </div>
   );
 }
 
-// Status bar: the Figma design includes a faux 9:41 clock pill.
-export function StatusBar({ tone = 'light' }) {
-  const isDesktop = useIsDesktop();
-  if (isDesktop) return null;
-  return (
-    <div
-      className={`flex h-[44px] shrink-0 items-center justify-between px-[22px] ${
-        tone === 'light' ? 'bg-lav' : 'bg-white'
-      }`}
-    >
-      <span className="flex h-[20px] w-[42px] items-center justify-center rounded-[10px] bg-ink text-[11px] font-bold text-white">
-        9:41
-      </span>
-    </div>
-  );
+// Thanh 9:41 phía trên đã được bỏ (không còn khung điện thoại). Giữ export để các màn hình vẫn import được.
+export function StatusBar() {
+  return null;
 }

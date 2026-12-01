@@ -783,7 +783,8 @@ function MonthView({ data, loading }) {
   );
 }
 
-export function F2Summary() {
+// Phần tổng kết bằng lời (tuần / tháng). Dùng chung cho trang F2 và khối tổng kết dưới F3 trên desktop.
+export function SummaryPanel() {
   const [tab, setTab] = useState(0); // 0 = tuần này, 1 = tháng này
   const thisMonth = currentMonth();
   const week = useLoad(() => (tab === 0 ? loadWeeks() : Promise.resolve(null)), [tab]);
@@ -794,7 +795,7 @@ export function F2Summary() {
   const active = tab === 0 ? week : monthly;
 
   return (
-    <FeatureScreen title="Tổng kết của bạn" subtitle="Hiểu tiền của mình qua từng tuần và tháng." active="chart">
+    <>
       <div className="flex flex-col gap-3.5 md:col-span-2">
         <Segmented items={['Tuần này', 'Tháng này']} active={tab} onChange={setTab} />
 
@@ -807,6 +808,14 @@ export function F2Summary() {
       ) : (
         <MonthView data={monthly.data} loading={monthly.loading} />
       )}
+    </>
+  );
+}
+
+export function F2Summary() {
+  return (
+    <FeatureScreen title="Tổng kết của bạn" subtitle="Hiểu tiền của mình qua từng tuần và tháng." active="chart">
+      <SummaryPanel />
     </FeatureScreen>
   );
 }
@@ -925,7 +934,7 @@ export function F4Assistant() {
 
 // ---- F5 · Kiểm trước khi chuyển -------------------------------------------
 
-const EMPTY_TRANSFER = { account: '', bank: 'VCB', name: '', amount: '', note: '', sourceUrl: '' };
+const EMPTY_TRANSFER = { account: '', bank: 'KHOANDA', name: '', amount: '', note: '', sourceUrl: '' };
 
 // Điền sẵn form từ tham số URL (khi đi từ quét QR): /f/5?account=...&bank=...&name=...&amount=...&note=...
 function prefillForm(sp) {
@@ -1549,8 +1558,8 @@ export function F8ScamSupport() {
 
   return (
     <FeatureScreen title="Hỗ trợ khi bị lừa" subtitle="Bình tĩnh, tôi sẽ đồng hành cùng bạn." active="shield">
-      <div className="flex flex-col gap-3.5">
-      <div className="flex flex-col gap-2.5 rounded-2xl bg-blush p-4">
+      {/* Desktop: cột trái = cảnh báo (trên) + báo cáo (dưới); cột phải = hướng dẫn. Mobile giữ thứ tự DOM. */}
+      <div className="flex flex-col gap-2.5 rounded-2xl bg-blush p-4 md:col-start-1 md:row-start-1">
         <p className="text-[22px] font-bold text-ink">Bạn không có lỗi khi bị lừa.</p>
         <p className="text-[14px] text-danger">
           Đừng chuyển thêm tiền. Không trả “phí lấy lại tiền” cho bất kỳ ai.
@@ -1558,6 +1567,7 @@ export function F8ScamSupport() {
         <p className="text-[12px] text-muted">Gọi số tổng đài in ở mặt sau thẻ ngân hàng của bạn.</p>
       </div>
 
+      <div className="flex flex-col gap-3.5 md:col-start-2 md:row-start-1 md:row-span-2">
       {guides.loading && <Loading>Đang tải hướng dẫn…</Loading>}
       <ErrorBox error={guides.error} />
 
@@ -1600,7 +1610,7 @@ export function F8ScamSupport() {
       )}
       </div>
 
-      <div className="flex flex-col gap-3.5">
+      <div className="flex flex-col gap-3.5 md:col-start-1 md:row-start-2">
       <form onSubmit={submit} className="flex flex-col gap-3 rounded-2xl bg-lav p-3.5">
         <p className="text-[14px] font-semibold text-ink">Báo cáo tài khoản lừa đảo</p>
         <Input
@@ -1706,12 +1716,6 @@ export function F9DemoMode() {
             <p className="flex-1 md:flex-none">144 giao dịch</p>
             <p className="flex-1 md:flex-none">0 đ tiền thật</p>
           </div>
-          {/* Nút CTA nằm trong hero trên desktop */}
-          <div className="hidden md:mt-6 md:block">
-            <Button onClick={startDemo} disabled={busy} className="md:inline-block md:w-auto md:px-7 md:py-3.5 md:text-[16px] md:shadow-[0_8px_20px_rgba(105,81,143,0.25)]">
-              {busy ? 'Đang mở…' : 'Bắt đầu dùng thử'}
-            </Button>
-          </div>
         </div>
       </div>
 
@@ -1719,9 +1723,6 @@ export function F9DemoMode() {
         Không cần liên kết ngân hàng. Mọi thao tác trong chế độ này đều không phát sinh tiền thật.
       </div>
       <ErrorBox error={error} />
-      <Button onClick={startDemo} disabled={busy} className="md:hidden">
-        {busy ? 'Đang mở…' : 'Bắt đầu dùng thử'}
-      </Button>
       <div className="flex items-center justify-between text-[12px] font-semibold text-brand">
         <span>Đặt lại dữ liệu mẫu</span>
         <span className="font-bold">↺</span>

@@ -40,7 +40,6 @@ export default function BottomNav({ active }) {
           );
         })}
       </nav>
-      <div className="mx-auto mt-2 h-1 w-[110px] rounded-[2px] bg-ink" />
     </div>
   );
 }
