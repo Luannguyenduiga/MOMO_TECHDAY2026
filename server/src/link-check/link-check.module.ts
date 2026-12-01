@@ -8,5 +8,6 @@ import { LinkInspector } from './link-inspector';
   imports: [RiskModule],
   controllers: [LinkCheckController],
   providers: [LinkCheckService, LinkInspector],
+  exports: [LinkCheckService],
 })
 export class LinkCheckModule {}
