@@ -244,7 +244,24 @@ class LLMClient:
                 )
             except Exception as exc:  # timeout, mất mạng, 429, 5xx...
                 last_error = f"{provider.name}: {type(exc).__name__}"
-                logger.warning("LLM call failed: %s", last_error)
+                # Log only the provider's validation reason, never request headers or prompts.
+                status = getattr(exc, "status_code", None)
+                code = getattr(exc, "code", None)
+                message = getattr(exc, "message", None)
+                if not message:
+                    body = getattr(exc, "body", None)
+                    error = body.get("error", body) if isinstance(body, dict) else None
+                    if isinstance(error, dict):
+                        message = error.get("message")
+                        code = code or error.get("status") or error.get("code")
+                safe_message = str(message)[:300] if message else ""
+                logger.warning(
+                    "LLM call failed: %s status=%s code=%s message=%s",
+                    last_error,
+                    status,
+                    code,
+                    safe_message,
+                )
                 return None, last_error  # chuyển sang model kế tiếp
 
             raw = resp.choices[0].message.content if resp.choices else None
