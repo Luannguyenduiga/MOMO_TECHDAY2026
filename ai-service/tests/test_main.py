@@ -63,7 +63,7 @@ def test_blank_env_value_falls_back_to_default(monkeypatch):
     monkeypatch.setenv("AI_REASONING_EFFORT", "")
     monkeypatch.setenv("AI_MODEL_TEXT", "  ")
     s = Settings(_env_file=None, ai_internal_key="k", ai_api_key="x")  # type: ignore[call-arg]
-    assert s.ai_reasoning_effort == ""
+    assert s.ai_reasoning_effort == "minimal"
     assert s.ai_model_text == "gemini-3.5-flash-lite"
 
 
