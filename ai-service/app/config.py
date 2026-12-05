@@ -31,7 +31,7 @@ class Settings(BaseSettings):
     ai_model_text1: str = "gemini-3.5-flash-lite"
     ai_model_vision1: str = "gemini-3.5-flash-lite"
     # Gemini 3.x "suy nghĩ" trước khi trả lời; "minimal" giữ độ trễ ~1 giây. Để trống thì không gửi.
-    ai_reasoning_effort: str = ""
+    ai_reasoning_effort: str = "minimal"
     # Backend cắt ở 4 giây. Mỗi lời gọi model tối đa 3 giây, cả request tối đa 3,6 giây.
     llm_call_timeout_seconds: float = 3.0
     request_budget_seconds: float = 3.6
